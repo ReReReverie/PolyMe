@@ -2,6 +2,10 @@
 
 ## Goal and scope
 
+### Approved scope update
+
+The user has now directed implementation to prioritize the editable MVP and stop computer-use testing. Proceed with import, replacement, fields, project persistence, independent viewer selections, and single-file export without waiting for automated viewer validation. The user will manually test viewer interoperability. Preserve the single-file goal and label unobserved compatibility as unverified. Deliver a Windows build and concise manual test instructions. This supersedes the M1 viewer gate and automated M3 checks below; it does not establish a PDF or Photos pass.
+
 PolyMe is an offline Windows editor for creating a single file that presents a JPEG image, a PDF document, or an HTML portfolio depending on the extension and the viewer. Renaming the export preserves its bytes. Opening it in a supported viewer requires only that viewer.
 
 The agreed direction is Rust and Tauri, a GUI from the first milestone, a replaceable JPEG, editable document and portfolio content, and separate HTML and PDF viewer selections. The architecture below proposes one shared title, a short description, and one image as the first editable document model. It uses a fixed PDF layout and a responsive portfolio template. Compatibility with the exact JPEG/PDF/HTML combination remains unverified.

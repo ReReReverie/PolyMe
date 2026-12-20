@@ -1,0 +1,10 @@
+:root { font-family: "Segoe UI", sans-serif; color: #e9eff9; background: #111b2b; }
+body { margin: 0; }
+main { max-width: 650px; margin: 36px auto; padding: 24px; }
+.eyebrow { color: #80c8d9; font-size: 12px; letter-spacing: .18em; }
+h1 { margin: 8px 0; font-size: 32px; }
+p { line-height: 1.5; }
+img { display: block; width: 100%; border-radius: 12px; margin: 24px 0; }
+button { border: 0; border-radius: 8px; padding: 12px 20px; background: #80c8d9; color: #102333; font: inherit; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+#status { overflow-wrap: anywhere; }
