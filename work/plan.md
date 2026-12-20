@@ -1,0 +1,58 @@
+# PolyMe project plan
+
+## Goal and scope
+
+PolyMe is an offline Windows editor for creating a single file that presents a JPEG image, a PDF document, or an HTML portfolio depending on the extension and the viewer. Renaming the export preserves its bytes. Opening it in a supported viewer requires only that viewer.
+
+The agreed direction is Rust and Tauri, a GUI from the first milestone, a replaceable JPEG, editable document and portfolio content, and separate HTML and PDF viewer selections. The architecture below proposes one shared title, a short description, and one image as the first editable document model. It uses a fixed PDF layout and a responsive portfolio template. Compatibility with the exact JPEG/PDF/HTML combination remains unverified.
+
+The editable project stores the image asset and fields authored in PolyMe. The JPEG view shows the selected image. The PDF and portfolio views use that image and the edited fields. OCR, extraction of text baked into imported images, and additional résumé and card layouts are later proposals.
+
+## Architecture
+
+| Component | Responsibility |
+|---|---|
+| Tauri 2 editor | One Windows window built with TypeScript, HTML, CSS, and Vite. Includes the photo preview, replace action, document fields, viewer selections, and project and export dialogs. |
+| Tauri commands | Run scoped operations for loading, saving, and exporting. Keep image processing and file I/O off the UI thread. Return errors the editor can show beside the failed action. |
+| Rust document model | Save a versioned JSON document and its source JPEG together locally. Keep the original asset available so the user can reopen the project and rebuild its export. |
+| Rust rendering and export | Keep JPEG, PDF, and HTML renderers testable independently, with single-file export behind a separate Rust interface. Use the `image` crate for JPEG handling. Evaluate `printpdf` for the fixed PDF page in the feasibility milestone. Render offline HTML with embedded assets and escaped user text. |
+| Compatibility records | Record the Windows version, viewer names and versions, export fixture, and observed outcome. A compatibility claim applies to the same artifact and tested viewer combination. |
+
+Use local files for project and export data. Validate JPEG content and dimensions before decoding, apply image orientation consistently, and use a reduced-size image for the editor preview. Keep generated portfolio content isolated from privileged Tauri commands. Commit a replacement to the editable project only after import succeeds. Preserve the previous usable project or export if a write fails.
+
+## Viewer targets
+
+| View | Initial target | Additional choices |
+|---|---|---|
+| JPG | Microsoft Photos | |
+| PDF | Google Chrome | Firefox, Microsoft Edge, Adobe Acrobat |
+| HTML | Google Chrome | Firefox, Microsoft Edge |
+
+The editor starts with Chrome selected independently for PDF and HTML. Additional choices may be shown as unverified until their tests pass. Report each result with the viewer and version. When several viewers are selected, mark the export compatible only when that same file has passed the selected set.
+
+## Milestones and acceptance criteria
+
+### 1. Establish viewer compatibility
+
+- Start with a small Tauri window and one synthetic JPEG. Export a file with a distinguishable test photo, one-page PDF, and a portfolio title with static styling.
+- With PolyMe closed, rename the same file through `.jpg`, `.pdf`, and `.html`. Confirm that its bytes compare equal before and after each rename.
+- Open the JPG in Microsoft Photos, the PDF in Chrome's PDF viewer, and the HTML in Chrome. Verify that the photo, readable PDF, and styled portfolio render as intended. Verify that the portfolio opens offline.
+- Record exactly which viewers and versions passed. If a required initial view fails, record the symptom and stop before broader GUI work. Bring the reproducible result to the user for a scope decision.
+
+### 2. Add the editable project workflow
+
+- Import a JPG, edit the title and description, save the project, close and reopen it, and recover the same photo and fields.
+- Replace the photo and export again. Verify that the new image appears in the JPEG, PDF, and HTML views and that the latest fields appear in the PDF and HTML. Confirm that the first export still opens separately.
+- Verify that a canceled dialog, invalid JPEG, oversized image, or failed save leaves the last usable project and export available. Show an actionable error for failed operations.
+- Test the document model and export failure paths in Rust. Run Rust formatting, linting and tests, TypeScript checking, and a Windows Tauri build before the implementation checkpoint.
+
+### 3. Expand the viewer matrix
+
+- Test Firefox and Edge for HTML. Test Firefox, Edge, and Adobe Acrobat for PDF. Use the same bytes for every viewer claimed compatible with a given export.
+- Mark a target as tested only after an observed pass. Record failures and unverified versions alongside passes.
+
+## Project setup and handoff
+
+- The registered local PolyMe project uses [ReReReverie/PolyMe](https://github.com/ReReReverie/PolyMe) as `origin`. The remote reported no branches at setup.
+- This Windows host has Rust and Cargo with the MSVC toolchain, Node.js and npm, Visual Studio C++ Build Tools, and WebView2. A Tauri build remains to be verified.
+- The user authorized GPT-6.2 Sol High for this planning phase. Start implementation only after an explicit request, using the separately assigned manager and worker chats under the registered PolyMe project.
