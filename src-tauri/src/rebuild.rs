@@ -221,7 +221,7 @@ pub async fn pick_rebuild_source(app: AppHandle) -> Result<Option<SourceInfo>, S
         *app.state::<Rebuilder>()
             .0
             .lock()
-            .map_err(|_| "Export as is unavailable. Restart PolyMe and try again.")? =
+            .map_err(|_| "Cannot change the format right now. Restart PolyMe and try again.")? =
             Some(Selected {
                 path,
                 fingerprint: fingerprint(&bytes),
@@ -243,7 +243,7 @@ pub async fn rebuild_file(
             .state::<Rebuilder>()
             .0
             .lock()
-            .map_err(|_| "Export as is unavailable. Restart PolyMe and try again.")?
+            .map_err(|_| "Cannot change the format right now. Restart PolyMe and try again.")?
             .clone()
             .ok_or("Choose a PolyMe export first.")?;
         let result = match action {

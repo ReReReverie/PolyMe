@@ -2,6 +2,8 @@
 
 Active manager `01a29516-5e19-7c71-b141-934162ba56ff` on user-approved Astra High. The user requires short local commits for major changes, with pushes only on explicit request. No worktrees or UI/viewer launches.
 
+M12 on codex/change-format supersedes Export as with Change format. Manager reviewed the README walkthrough, verified the toolbar, dialog, three choices and separate Export file action in the compiled frontend, and matched the release hashes to work/handoffs/M12.md. Four focused tests passed. Local checkpoint only. No pending assignments or push authorization.
+
 M11 on codex/export-as renames the existing file workflow to Export as. Four focused tests passed. The manager checked the source and built HTML for the three formats and copy default, and verified the final Windows executable hash. No push authorized. Visual and native dialog checks remain manual.
 
 M10 on codex/rebuild-names keeps the basename when changing formats and adds -copy only for same-format copies. Four Rebuilder tests and 18 mocked preview and action cases passed. Manager verified both executable hashes against work/handoffs/M10.md. Local checkpoint only. No pending approvals or assignments.

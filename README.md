@@ -28,15 +28,19 @@ Preserve quality is the default export mode. Optimize tries JPEG quality 78 with
 
 Choose JPEG (.jpg), PDF (.pdf), or HTML (.html) under Export format. Save As suggests an editable name with that extension. The export contains all three views regardless of the chosen extension. Project saves remain separate `.polyme` files.
 
-Use Export as to choose PDF, JPG or HTML for an existing PolyMe export. Only the extension changes. All three views stay in the file. Create a copy leaves the original untouched. Replace original asks for confirmation and renames the file in the same folder. Existing destinations are never overwritten. The open project remains unchanged.
-
-Export as accepts intact PolyMe JPG, PDF and HTML exports up to 256 MiB. Links and ordinary files are unsupported. If a file is rejected, select an intact PolyMe export. Choose a different format for Replace original, and choose a new destination for a copy.
-
-To test, select a synthetic PolyMe export, create a copy in another format, and compare SHA-256 hashes with `Get-FileHash`. Repeat with Replace original on a disposable copy. Check cancellation and an existing destination, then confirm the original bytes remain available.
-
 JPEG imports retain their original image bytes and metadata through the end marker. Trailing data is removed. Preview respects orientation metadata. Preserve retains metadata, including potentially sensitive location information. Custom JPEG encoding can remove that metadata.
 
 Version 1 projects can recover their JPEG and viewer preferences. The original is protected from overwrite during the session. Save the recovered project under a new name. Legacy title and description remain in the original file.
+
+## Change format
+
+Use Change format (formerly Export as) to change the extension of an existing PolyMe export, for example `report.pdf` → `report.jpg`. The bytes stay identical and all three views remain in the file. The open project is unchanged.
+
+1. Select **Change format** and choose the existing PolyMe file.
+2. Choose JPG, PDF or HTML as the new format.
+3. Select **Create a copy** to keep the original and choose a new destination, or **Replace original** to rename it in the same folder after confirmation. Existing destinations are never overwritten.
+
+Change format accepts intact PolyMe exports up to 256 MiB. Links and ordinary files are unsupported. If selection fails, choose an intact PolyMe export. Replacing requires a different format.
 
 ## Input limits
 
@@ -53,6 +57,7 @@ Version 1 projects can recover their JPEG and viewer preferences. The original i
 4. Export, close PolyMe, and rename the same file through `.jpg`, `.pdf`, and `.html`. Compare `Get-FileHash` after each rename.
 5. Open the JPG in Photos, the PDF in the selected PDF viewer, and HTML in the selected browser. Check the actual PDF pages and text and the supplied HTML content. Disconnect the network and reopen HTML. Record viewer versions and results.
 6. Change between Preserve, Optimize and Custom. Check that the source sizes stay unchanged and the estimate updates. Export each mode and compare the actual file length with the displayed estimate. Try invalid Custom values and confirm export is disabled until corrected.
+7. Use Change format on a synthetic PolyMe export to create a copy in another format. Compare SHA-256 hashes with `Get-FileHash`. Repeat with Replace original on a disposable copy. Check cancellation and an existing destination, then confirm the original bytes remain available.
 
 ## Checks
 

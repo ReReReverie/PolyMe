@@ -2,6 +2,10 @@
 
 ## Goal and scope
 
+### M12 — Change format
+
+Rename the existing file action to Change format throughout the interface. Add a dedicated README walkthrough with the format choices, copy and rename options, and an example. Keep the initial Export file workflow and all file behavior unchanged.
+
 ### M11 — Export as
 
 Use Export as for the existing combined file workflow. Clarify the PDF, JPG and HTML choices and that all three views stay in the file. Remove repair language from the workflow. Preserve copying, renaming, validation and file contents.
