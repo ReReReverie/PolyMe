@@ -1,19 +1,55 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PolyMe feasibility</title>
-  </head>
-  <body>
-    <main>
-      <p class="eyebrow">POLYME / M1</p>
-      <h1>Viewer feasibility</h1>
-      <p>Export the synthetic landscape as one file. Rename copies to test each viewer.</p>
-      <img id="preview" alt="Synthetic landscape fixture" />
-      <button id="export" type="button">Export fixture</button>
-      <p id="status" role="status" aria-live="polite"></p>
-    </main>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PolyMe</title>
+</head>
+<body>
+  <main>
+    <header><span class="eyebrow">POLYME / OFFLINE EDITOR</span><h1>Portfolio editor</h1></header>
+    <fieldset id="editor" disabled>
+      <section class="panel">
+        <h2>Image</h2>
+        <img id="preview" alt="Current portfolio image" />
+        <button id="import" type="button">Replace JPEG</button>
+      </section>
+      <section class="panel">
+        <h2>Document</h2>
+        <label for="title">Title</label>
+        <input id="title" maxlength="80" required />
+        <label for="description">Description</label>
+        <textarea id="description" maxlength="1200" rows="5"></textarea>
+      </section>
+      <section class="panel">
+        <h2>Viewer preferences</h2>
+        <p>Selections are preferences. Compatibility remains unverified until you test the export.</p>
+        <div class="columns">
+          <label>PDF viewer
+            <select id="pdf">
+              <option value="chrome">Chrome</option>
+              <option value="firefox">Firefox</option>
+              <option value="edge">Edge</option>
+              <option value="acrobat">Adobe Acrobat</option>
+            </select>
+          </label>
+          <label>HTML viewer
+            <select id="html">
+              <option value="chrome">Chrome</option>
+              <option value="firefox">Firefox</option>
+              <option value="edge">Edge</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      <footer>
+        <button id="open" type="button">Open project</button>
+        <button id="save" type="button">Save project</button>
+        <button id="export" class="primary" type="button">Export file</button>
+      </footer>
+    </fieldset>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>
