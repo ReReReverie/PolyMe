@@ -24,6 +24,8 @@ Save a `.polyme` project to preserve the source assets and preferences without r
 
 Preserve quality is the default export mode. Optimize tries JPEG quality 78 with a maximum long edge of 1,600 pixels and lossless PDF compression. It keeps the smaller result, so it can retain the original JPEG and its metadata. Custom lets you select JPEG quality, maximum long edge and lossless PDF compression independently. A maximum edge of zero keeps the original dimensions. The editor estimates the actual prepared file size before export.
 
+Choose JPEG (.jpg), PDF (.pdf), or HTML (.html) under Export format. Save As suggests an editable name with that extension. The export contains all three views regardless of the chosen extension. Project saves remain separate `.polyme` files.
+
 JPEG imports retain their original image bytes and metadata through the end marker. Trailing data is removed. Preview respects orientation metadata. Preserve retains metadata, including potentially sensitive location information. Custom JPEG encoding can remove that metadata.
 
 Version 1 projects can recover their JPEG and viewer preferences. The original is protected from overwrite during the session. Save the recovered project under a new name. Legacy title and description remain in the original file.

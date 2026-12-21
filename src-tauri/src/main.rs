@@ -7,6 +7,7 @@ mod feasibility;
 
 use document::{Assets, Preferences, Slot, Snapshot, MAX_PROJECT};
 use export::{ExportSettings, PreparedExport, SizeEstimate};
+use serde::Deserialize;
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -69,6 +70,77 @@ impl Session {
 
 #[derive(Default)]
 struct Editor(Mutex<Session>, Mutex<()>);
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ExportFormat {
+    Jpeg,
+    Pdf,
+    Html,
+}
+
+impl ExportFormat {
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Jpeg => "jpg",
+            Self::Pdf => "pdf",
+            Self::Html => "html",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Jpeg => "JPEG",
+            Self::Pdf => "PDF",
+            Self::Html => "HTML",
+        }
+    }
+
+    fn validate_path(self, path: &Path) -> Result<(), String> {
+        let extension = path
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
+        if !extension.eq_ignore_ascii_case(self.extension()) {
+            return Err(format!(
+                "Use the .{} extension for this export format. Choose a new name in Save As.",
+                self.extension()
+            ));
+        }
+        let previous = path
+            .file_stem()
+            .and_then(|stem| Path::new(stem).extension())
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
+        if ["jpg", "jpeg", "pdf", "html", "htm", "polyme"]
+            .iter()
+            .any(|ext| previous.eq_ignore_ascii_case(ext))
+        {
+            return Err("Remove the extra file extension and choose the name again.".into());
+        }
+        Ok(())
+    }
+
+    fn suggested_name(self, assets: &Assets) -> String {
+        let mut number = 1;
+        loop {
+            let suffix = if number == 1 {
+                String::new()
+            } else {
+                format!("-{number}")
+            };
+            let name = format!("PolyMe-export{suffix}.{}", self.extension());
+            if [&assets.jpeg, &assets.pdf, &assets.html]
+                .into_iter()
+                .flatten()
+                .all(|asset| !asset.name.eq_ignore_ascii_case(&name))
+            {
+                return name;
+            }
+            number += 1;
+        }
+    }
+}
 
 fn session(app: &AppHandle) -> Result<std::sync::MutexGuard<'_, Session>, String> {
     app.state::<Editor>()
@@ -248,7 +320,7 @@ async fn save_project(app: AppHandle, preferences: Preferences) -> Result<Option
             .dialog()
             .file()
             .add_filter("PolyMe project", &["polyme"])
-            .set_file_name("portfolio.polyme")
+            .set_file_name("PolyMe-project.polyme")
             .blocking_save_file()
         else {
             return Ok(None);
@@ -267,19 +339,23 @@ async fn save_project(app: AppHandle, preferences: Preferences) -> Result<Option
 async fn export_project(
     app: AppHandle,
     preferences: Preferences,
+    format: ExportFormat,
 ) -> Result<Option<String>, String> {
     blocking(move || {
         preferences.validate()?;
         let prepared = prepare_cached(&app, preferences.settings)?;
+        let name = format.suggested_name(&session(&app)?.assets);
         let Some(file) = app
             .dialog()
             .file()
-            .set_file_name("portfolio.html")
+            .add_filter(format.label(), &[format.extension()])
+            .set_file_name(name)
             .blocking_save_file()
         else {
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
+        format.validate_path(&path)?;
         check_destination(&path, &session(&app)?.protected_legacy)?;
         document::write_atomic(&path, &prepared.bytes)?;
         session(&app)?.preferences = preferences;
@@ -310,6 +386,53 @@ fn main() {
 mod tests {
     use super::*;
     use export::ExportMode;
+
+    #[test]
+    fn export_formats_require_matching_single_suffix() {
+        for format in [ExportFormat::Jpeg, ExportFormat::Pdf, ExportFormat::Html] {
+            let extension = format.extension();
+            assert!(format
+                .validate_path(Path::new(&format!("report.{extension}")))
+                .is_ok());
+            assert!(format
+                .validate_path(Path::new(&format!("report.{}", extension.to_uppercase())))
+                .is_ok());
+            assert!(format.validate_path(Path::new("report")).is_err());
+            assert!(format.validate_path(Path::new("report.txt")).is_err());
+            assert!(format
+                .validate_path(Path::new(&format!("report.pdf.{extension}")))
+                .is_err());
+        }
+        assert!(ExportFormat::Pdf
+            .validate_path(Path::new("report.jpg"))
+            .is_err());
+        assert!(ExportFormat::Html
+            .validate_path(Path::new("report.html.pdf"))
+            .is_err());
+    }
+
+    #[test]
+    fn suggested_name_avoids_source_names() {
+        let assets = Assets {
+            html: Some(document::Asset {
+                name: "POLYME-EXPORT.HTML".into(),
+                bytes: Arc::from([]),
+            }),
+            ..Assets::default()
+        };
+        assert_eq!(
+            ExportFormat::Html.suggested_name(&assets),
+            "PolyMe-export-2.html"
+        );
+        assert_eq!(
+            ExportFormat::Jpeg.suggested_name(&assets),
+            "PolyMe-export.jpg"
+        );
+        assert_eq!(
+            ExportFormat::Pdf.suggested_name(&assets),
+            "PolyMe-export.pdf"
+        );
+    }
 
     fn prepared() -> Arc<PreparedExport> {
         Arc::new(PreparedExport {

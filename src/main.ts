@@ -46,6 +46,7 @@ function element<T extends Element>(selector: string): T {
 const editor = element<HTMLFieldSetElement>("#editor");
 const open = element<HTMLButtonElement>("#open");
 const exportButton = element<HTMLButtonElement>("#export");
+const exportFormat = element<HTMLSelectElement>("#export-format");
 const retry = element<HTMLButtonElement>("#retry");
 const preview = element<HTMLImageElement>("#preview");
 const placeholder = element<SVGElement>("#placeholder");
@@ -301,7 +302,10 @@ for (const [selector, command, label] of [
 ] as const) {
   element<HTMLButtonElement>(selector).addEventListener("click", () => {
     void run(`${label === "Project" ? "Saving project" : "Exporting file"}…`, async () => {
-      const path = await invoke<string | null>(command, { preferences: preferences() });
+      const args = command === "export_project"
+        ? { preferences: preferences(), format: exportFormat.value }
+        : { preferences: preferences() };
+      const path = await invoke<string | null>(command, args);
       message(path ? `${label} saved to ${path}` : `${label} canceled.`);
     });
   });

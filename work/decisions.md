@@ -1,5 +1,7 @@
 # Decisions
 
+- M7 chooses the initial extension in the editor and lets the user change the base name in Save As. Keep the extension separate from the content and the preparation cache. Use a suggested name distinct from source files. HTML remains the default.
+
 - M6 applies the supplied HIG overview to the existing Windows app. Retain native Windows chrome, dialogs, conventions and system fonts. Use an adaptive editor, restrained surfaces and accessible controls. Keep manual UI testing with the user.
 
 - Git workflow. Verify and commit each major cohesive change locally with a short, simple title. Push only when the user explicitly requests it. The current request authorizes the initial GitHub push of the completed mixer and these workflow notes. It does not authorize future pushes.

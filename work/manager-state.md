@@ -1,8 +1,10 @@
 # PolyMe manager state
 
-Active manager `01a29516-5e19-7c71-b141-934162ba56ff` on user-approved Astra High. M6 starts from dd2cc3b, pushed to origin/main on explicit request. The user requires short local commits for major changes, with pushes only on explicit request. No worktrees or UI/viewer launches.
+Active manager `01a29516-5e19-7c71-b141-934162ba56ff` on user-approved Astra High. M7 starts from f12ef50 on codex/desktop-ui. The user requires short local commits for major changes, with pushes only on explicit request. No worktrees or UI/viewer launches.
 
-M6 adapts the user's supplied Apple Human Interface Guidelines overview to the Windows editor. M6U owns the frontend, window sizing, integration and local checkpoint on codex/desktop-ui. See work/tasks.md for assignment and work/plan.md for acceptance criteria.
+M7 fixes the missing export extension choice. M7F owns the local checkpoint on codex/export-format. Manager review checked the selector, filename validation, filter mapping and unchanged byte path. Mocked tests passed for three formats, estimate reuse, cancellation and separate project saves. Formatting, Clippy, 19 Rust test executions, frontend and Windows builds passed. Manager verified both executable hashes match work/handoffs/M7F.md. No remaining implementation assignments or push authorization. The user will check the native Save As dialog and viewers manually.
+
+The first M7F turn hit the usage limit during inspection, before any application edits. The same worker resumed after reset at the user's request and switched to the approved branch. The Windows dialog dependency uses the first filter's extension as default. Check the path Windows returns before writing.
 
 M6U completed the toolbar, file rows and adaptive export settings. Mock state checks, frontend build and Windows release passed. Manager checked HTML and CSS parsing, labels, ID references, local resources, JPEG placeholder handling and color contrast. The dark primary button contrast improved from 4.19 to 5.32 against white. Verified the release and outputs/PolyMe.exe match the SHA-256 in work/handoffs/M6U.md. No outstanding implementation work or push authorization. Manual visual and viewer validation stays with the user.
 

@@ -2,6 +2,14 @@
 
 ## Goal and scope
 
+### M7 reported issue — choose the export extension
+
+The user saw a file named portfolio and could not change its format. Replace the hardcoded export suggestion with an explicit JPG, PDF or HTML choice in the editor. Keep the name editable in Save As and use the chosen extension. One export still contains all three views. Keep editable .polyme saves separate.
+
+- Make the extension visible before export. Retain the existing HTML default. Choosing the extension does not affect file bytes, quality, estimates or viewer preferences.
+- Avoid double extensions, unsupported file types and accidental replacement of an unconfirmed path. Keep cancellation, save errors, legacy protection and atomic writes intact.
+- Check all three choices and file naming with CLI tests and a Windows build. Manual UI and viewer tests stay with the user. Local checkpoint only.
+
 ### M6 approved change — desktop interface
 
 Apply the user's pasted Apple Human Interface Guidelines overview to the Windows editor. Adapt the guidance on hierarchy, layout, restrained color, depth, typography and accessibility to the existing file workflow.

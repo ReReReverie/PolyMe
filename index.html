@@ -130,6 +130,14 @@
             </div>
             <button id="retry-estimate" type="button" hidden>Retry estimate</button>
           </section>
+          <label for="export-format">Export format
+            <select id="export-format" aria-describedby="format-help">
+              <option value="jpeg">JPEG (.jpg)</option>
+              <option value="pdf">PDF (.pdf)</option>
+              <option value="html" selected>HTML (.html)</option>
+            </select>
+          </label>
+          <p id="format-help" class="hint">One file contains all three views. Its extension determines how it opens.</p>
           <button id="export" class="primary" type="button" disabled>Export file</button>
         </aside>
       </div>
