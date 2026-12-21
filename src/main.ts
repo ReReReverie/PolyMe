@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { setupTutorial } from "./tutorial";
 import "./style.css";
 
 type PdfViewer = "chrome" | "firefox" | "edge" | "acrobat";
@@ -51,6 +52,9 @@ function element<T extends Element>(selector: string): T {
 }
 
 const editor = element<HTMLFieldSetElement>("#editor");
+const menuButton = element<HTMLButtonElement>("#file-menu-button");
+const menuItems = element<HTMLElement>("#file-menu-items");
+const menuActions = Array.from(menuItems.querySelectorAll<HTMLButtonElement>("button[data-action]"));
 const open = element<HTMLButtonElement>("#open");
 const rebuild = element<HTMLButtonElement>("#rebuild");
 const rebuildDialog = element<HTMLDialogElement>("#rebuild-dialog");
@@ -154,6 +158,64 @@ function updateControls(): void {
   element<HTMLButtonElement>("#save").disabled = busy || current === null || settings() === null;
   retry.disabled = busy;
   editor.setAttribute("aria-busy", String(busy));
+  for (const item of menuActions) {
+    const action = element<HTMLButtonElement>(`#${item.dataset.action}`);
+    item.disabled = action.disabled;
+  }
+}
+
+function setupFileMenu(): void {
+  function closeMenu(restoreFocus = false): void {
+    menuItems.hidden = true;
+    menuButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus) menuButton.focus();
+  }
+
+  function openMenu(): void {
+    menuItems.hidden = false;
+    menuButton.setAttribute("aria-expanded", "true");
+    menuActions.find((item) => !item.disabled)?.focus();
+  }
+
+  menuButton.addEventListener("click", () => {
+    if (menuItems.hidden) openMenu();
+    else closeMenu(true);
+  });
+  menuButton.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      openMenu();
+      if (event.key === "ArrowUp") menuActions.filter((item) => !item.disabled).at(-1)?.focus();
+    } else if (event.key === "Escape") {
+      closeMenu(true);
+    }
+  });
+  menuItems.addEventListener("keydown", (event) => {
+    const enabled = menuActions.filter((item) => !item.disabled);
+    const index = enabled.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Escape" || event.key === "Tab") {
+      if (event.key === "Escape") event.preventDefault();
+      closeMenu(true);
+    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && enabled.length) {
+      event.preventDefault();
+      const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? enabled.length - 1 :
+        (index + (event.key === "ArrowDown" ? 1 : -1) + enabled.length) % enabled.length;
+      enabled[nextIndex].focus();
+    }
+  });
+  for (const item of menuActions) {
+    item.addEventListener("click", () => {
+      if (item.disabled) return;
+      closeMenu(true);
+      element<HTMLButtonElement>(`#${item.dataset.action}`).click();
+    });
+  }
+  document.addEventListener("pointerdown", (event) => {
+    if (!(event.target instanceof Node) || !menuButton.parentElement?.contains(event.target)) closeMenu();
+  });
+  document.addEventListener("focusin", (event) => {
+    if (!(event.target instanceof Node) || !menuButton.parentElement?.contains(event.target)) closeMenu();
+  });
 }
 
 function display(snapshot: Snapshot, applyPreferences: boolean): void {
@@ -433,5 +495,7 @@ for (const input of [quality, maxEdge, compressPdf]) {
   input.addEventListener("input", () => invalidateEstimate());
 }
 retryEstimate.addEventListener("click", invalidateEstimate);
+setupFileMenu();
+setupTutorial();
 showMode();
 initialize();

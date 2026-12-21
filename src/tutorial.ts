@@ -1,0 +1,185 @@
+interface Step {
+  title: string;
+  text: string;
+  target: string;
+}
+
+const steps: Step[] = [
+  {
+    title: "Change format",
+    text: "Choose Change format, select an intact PolyMe file, then choose a format. For example, report.pdf can become report.jpg. The photo, PDF and web page stay together in one file.",
+    target: "#rebuild",
+  },
+  {
+    title: "Copy or rename",
+    text: "Create a copy is the default. It keeps the original and lets you choose a destination. Replace original asks for confirmation before renaming in the same folder. Avoid saving the file in a text editor.",
+    target: "#rebuild",
+  },
+  {
+    title: "Choose a JPEG",
+    text: "Choose JPEG to add the image. Its preview and size appear here. Choose Replace JPEG later to change only the image.",
+    target: "#choose-jpeg",
+  },
+  {
+    title: "Choose a PDF",
+    text: "Select a static PDF, such as a résumé. Replace PDF swaps the document without changing the image or web page.",
+    target: "#choose-pdf",
+  },
+  {
+    title: "Choose an HTML page",
+    text: "Choose HTML to add a self-contained, offline page. Use Replace HTML to select a different page. Export requires all three sources.",
+    target: "#choose-html",
+  },
+  {
+    title: "Save and open projects",
+    text: "Save project stores editable sources and preferences in a .polyme file. Open project restores them. Save before closing or opening another project because there is no autosave.",
+    target: ".project-actions",
+  },
+  {
+    title: "Set export quality",
+    text: "Preserve quality keeps the original JPEG. Optimize tries a smaller result. Custom lets you set JPEG quality, maximum dimensions and lossless PDF compression.",
+    target: ".mode-field",
+  },
+  {
+    title: "Viewer preferences",
+    text: "Expand Viewer preferences to choose PDF and HTML viewers independently. These choices are saved with the project. Test compatibility in your chosen viewers.",
+    target: ".viewers summary",
+  },
+  {
+    title: "Review the size",
+    text: "Once all sources are selected, the estimate shows the prepared file size and its parts. Changing quality updates the estimate. Retry if preparation fails.",
+    target: ".estimate",
+  },
+  {
+    title: "Export one file",
+    text: "Choose JPEG, PDF or HTML under Export format, then select Export file. Save As lets you edit the name. The export retains all three views regardless of its extension.",
+    target: "#export",
+  },
+];
+
+export function setupTutorial(): void {
+  function find<T extends Element>(selector: string): T {
+    const result = document.querySelector<T>(selector);
+    if (!result) throw new Error(`Missing tutorial element: ${selector}`);
+    return result;
+  }
+
+  const start = find<HTMLButtonElement>("#tutorial-start");
+  const dialog = find<HTMLDialogElement>("#tutorial-dialog");
+  const panel = find<HTMLElement>(".tutorial-panel");
+  const title = find<HTMLElement>("#tutorial-title");
+  const text = find<HTMLElement>("#tutorial-text");
+  const progress = find<HTMLElement>("#tutorial-progress");
+  const announcement = find<HTMLElement>("#tutorial-announcement");
+  const back = find<HTMLButtonElement>("#tutorial-back");
+  const next = find<HTMLButtonElement>("#tutorial-next");
+  const close = find<HTMLButtonElement>("#tutorial-close");
+  let index = 0;
+  let highlighted: HTMLElement | null = null;
+  let previousFocus: HTMLElement | null = null;
+  let scroll = { x: 0, y: 0 };
+
+  function positionPanel(): void {
+    if (!dialog.open || !highlighted) return;
+    const target = highlighted.getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    const gap = 14;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const clamp = (value: number, max: number) => Math.max(gap, Math.min(value, max - gap));
+    const x = clamp(target.left, width - box.width);
+    const y = clamp(target.top, height - box.height);
+    const candidates = [
+      { left: x, top: target.bottom + gap },
+      { left: x, top: target.top - box.height - gap },
+      { left: target.right + gap, top: y },
+      { left: target.left - box.width - gap, top: y },
+    ];
+    const fits = ({ left, top }: { left: number; top: number }) =>
+      left >= gap && top >= gap && left + box.width <= width - gap &&
+      top + box.height <= height - gap &&
+      (left >= target.right + gap || left + box.width <= target.left - gap ||
+        top >= target.bottom + gap || top + box.height <= target.top - gap);
+    const placement = candidates.find(fits);
+    if (placement) {
+      panel.style.left = `${placement.left}px`;
+      panel.style.top = `${placement.top}px`;
+      return;
+    }
+
+    // On small screens, reserve the lower part for the panel and scroll the target above it.
+    const top = Math.max(gap, height - box.height - gap);
+    panel.style.left = `${Math.max(gap, (width - box.width) / 2)}px`;
+    panel.style.top = `${top}px`;
+    if (target.bottom + gap > top || target.top < gap) {
+      window.scrollBy(0, target.top - gap);
+    }
+  }
+
+  function render(): void {
+    highlighted?.classList.remove("tutorial-target");
+    const step = steps[index];
+    highlighted = find<HTMLElement>(step.target);
+    highlighted.classList.add("tutorial-target");
+    title.textContent = step.title;
+    text.textContent = step.text;
+    progress.textContent = `Step ${index + 1} of ${steps.length}`;
+    announcement.textContent = progress.textContent;
+    back.disabled = index === 0;
+    next.textContent = index === steps.length - 1 ? "Finish" : "Next";
+    panel.scrollTop = 0;
+    highlighted.scrollIntoView({ block: "center", inline: "nearest" });
+    positionPanel();
+  }
+
+  function advance(): void {
+    if (index === steps.length - 1) {
+      dialog.close();
+    } else {
+      index++;
+      render();
+    }
+  }
+
+  function retreat(): void {
+    if (index === 0) return;
+    index--;
+    render();
+    if (back.disabled) next.focus();
+  }
+
+  start.addEventListener("click", () => {
+    if (dialog.open) return;
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : start;
+    scroll = { x: window.scrollX, y: window.scrollY };
+    index = 0;
+    document.documentElement.classList.add("tutorial-open");
+    dialog.showModal();
+    render();
+    next.focus();
+  });
+  next.addEventListener("click", advance);
+  back.addEventListener("click", retreat);
+  close.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      advance();
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      retreat();
+    }
+  });
+  dialog.addEventListener("close", () => {
+    highlighted?.classList.remove("tutorial-target");
+    highlighted = null;
+    document.documentElement.classList.remove("tutorial-open");
+    previousFocus?.focus({ preventScroll: true });
+    window.scrollTo(scroll.x, scroll.y);
+  });
+  window.addEventListener("resize", () => {
+    if (!dialog.open || !highlighted) return;
+    highlighted.scrollIntoView({ block: "center", inline: "nearest" });
+    positionPanel();
+  });
+}

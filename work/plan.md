@@ -2,6 +2,12 @@
 
 ## Goal and scope
 
+### M13 — Tutorial
+
+Add a compact top menu bar with a directly visible Tutorial option. Start a guided walkthrough on click. Highlight the associated controls and cover Change format, copying and replacing, source files, saving and opening projects, quality settings, viewer preferences, size estimation and export. Keep all tutorial content local.
+
+Provide step progress, Back, Next, Finish and a way to leave at any time. Support keyboard use, smaller windows, dark mode and high contrast. Do not open file dialogs or change user data during the tour. Keep all existing actions available. Verify the frontend behavior and Windows build without launching the app. Commit locally only.
+
 ### M12 — Change format
 
 Rename the existing file action to Change format throughout the interface. Add a dedicated README walkthrough with the format choices, copy and rename options, and an example. Keep the initial Export file workflow and all file behavior unchanged.

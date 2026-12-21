@@ -18,6 +18,10 @@ npm run tauri -- build --no-bundle
 
 The release executable is at `src-tauri/target/release/polyme.exe`.
 
+## Tutorial
+
+Open PolyMe and select **Tutorial** in the top menu bar. Use **Next** and **Back** to move through the highlighted controls. Select **Finish**, **Close**, or press Escape to exit. You can start the tutorial again at any time. The tutorial leaves the current project unchanged.
+
 ## Editing
 
 Choose a JPEG, PDF and HTML file independently. Each choice replaces only its own file. The editor starts empty and permits partial project saves. All three files are required for export. PDF and HTML viewer preferences are independent and do not certify compatibility.
