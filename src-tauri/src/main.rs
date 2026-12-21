@@ -6,9 +6,10 @@ mod export;
 mod feasibility;
 
 use document::{Assets, Preferences, Slot, Snapshot, MAX_PROJECT};
+use export::{ExportSettings, PreparedExport, SizeEstimate};
 use std::{
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{Arc, Mutex},
 };
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -18,10 +19,56 @@ struct Session {
     assets: Assets,
     preferences: Preferences,
     protected_legacy: Vec<PathBuf>,
+    revision: u64,
+    request: u64,
+    cache: Option<CachedExport>,
+}
+
+struct CachedExport {
+    revision: u64,
+    settings: ExportSettings,
+    prepared: Arc<PreparedExport>,
+}
+
+impl Session {
+    fn invalidate(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
+        self.request = self.request.wrapping_add(1);
+        self.cache = None;
+    }
+
+    fn cached(&self, settings: ExportSettings) -> Option<Arc<PreparedExport>> {
+        self.cache
+            .as_ref()
+            .filter(|entry| entry.revision == self.revision && entry.settings == settings)
+            .map(|entry| Arc::clone(&entry.prepared))
+    }
+
+    fn is_current(&self, revision: u64, request: u64) -> bool {
+        self.revision == revision && self.request == request
+    }
+
+    fn publish(
+        &mut self,
+        revision: u64,
+        request: u64,
+        settings: ExportSettings,
+        prepared: Arc<PreparedExport>,
+    ) -> Result<Arc<PreparedExport>, String> {
+        if !self.is_current(revision, request) {
+            return Err("Export inputs changed. Estimate again.".into());
+        }
+        self.cache = Some(CachedExport {
+            revision,
+            settings,
+            prepared: Arc::clone(&prepared),
+        });
+        Ok(prepared)
+    }
 }
 
 #[derive(Default)]
-struct Editor(Mutex<Session>);
+struct Editor(Mutex<Session>, Mutex<()>);
 
 fn session(app: &AppHandle) -> Result<std::sync::MutexGuard<'_, Session>, String> {
     app.state::<Editor>()
@@ -63,11 +110,57 @@ fn check_destination(path: &Path, protected: &[PathBuf]) -> Result<(), String> {
     Ok(())
 }
 
+fn prepare_cached(
+    app: &AppHandle,
+    settings: ExportSettings,
+) -> Result<Arc<PreparedExport>, String> {
+    settings.validate()?;
+    let (assets, revision, request) = {
+        let mut state = session(app)?;
+        state.assets.complete()?;
+        state.request = state.request.wrapping_add(1);
+        if let Some(prepared) = state.cached(settings) {
+            return Ok(prepared);
+        }
+        (state.assets.clone(), state.revision, state.request)
+    };
+    // Serialize expensive work independently of the session lock.
+    let editor = app.state::<Editor>();
+    let _gate = editor
+        .inner()
+        .1
+        .lock()
+        .map_err(|_| "Export preparation is unavailable.")?;
+    {
+        let state = session(app)?;
+        if !state.is_current(revision, request) {
+            return Err("Export inputs changed. Estimate again.".into());
+        }
+    }
+    let complete = assets.complete()?;
+    let prepared = Arc::new(export::prepare(
+        complete.jpeg,
+        complete.pdf,
+        complete.html,
+        settings,
+    )?);
+    let mut state = session(app)?;
+    state.publish(revision, request, settings, prepared)
+}
+
+#[tauri::command]
+async fn estimate_export(app: AppHandle, settings: ExportSettings) -> Result<SizeEstimate, String> {
+    blocking(move || Ok(prepare_cached(&app, settings)?.estimate)).await
+}
+
 #[tauri::command]
 async fn initial(app: AppHandle) -> Result<Snapshot, String> {
     blocking(move || {
-        let state = session(&app)?;
-        document::snapshot(&state.assets, state.preferences, None)
+        let (assets, preferences) = {
+            let state = session(&app)?;
+            (state.assets.clone(), state.preferences)
+        };
+        document::snapshot(&assets, preferences, None)
     })
     .await
 }
@@ -90,11 +183,18 @@ async fn import_slot(app: AppHandle, slot: Slot) -> Result<Option<Snapshot>, Str
         let path = file.into_path().map_err(|e| e.to_string())?;
         let bytes = document::read_limited(&path, slot.limit())?;
         let asset = document::import_asset(slot, filename(&path)?, &bytes)?;
-        let mut state = session(&app)?;
-        let mut assets = state.assets.clone();
+        let (mut assets, preferences, revision) = {
+            let state = session(&app)?;
+            (state.assets.clone(), state.preferences, state.revision)
+        };
         assets.replace(slot, asset);
-        let snapshot = document::snapshot(&assets, state.preferences, None)?;
+        let snapshot = document::snapshot(&assets, preferences, None)?;
+        let mut state = session(&app)?;
+        if state.revision != revision {
+            return Err("The project changed during import. Choose the file again.".into());
+        }
         state.assets = assets;
+        state.invalidate();
         Ok(Some(snapshot))
     })
     .await
@@ -134,6 +234,7 @@ async fn open_project(app: AppHandle) -> Result<Option<Snapshot>, String> {
         }
         state.assets = restored.assets;
         state.preferences = restored.preferences;
+        state.invalidate();
         Ok(Some(snapshot))
     }).await
 }
@@ -141,6 +242,7 @@ async fn open_project(app: AppHandle) -> Result<Option<Snapshot>, String> {
 #[tauri::command]
 async fn save_project(app: AppHandle, preferences: Preferences) -> Result<Option<String>, String> {
     blocking(move || {
+        preferences.validate()?;
         let assets = session(&app)?.assets.clone();
         let Some(file) = app
             .dialog()
@@ -167,8 +269,8 @@ async fn export_project(
     preferences: Preferences,
 ) -> Result<Option<String>, String> {
     blocking(move || {
-        let assets = session(&app)?.assets.clone();
-        let complete = assets.complete()?;
+        preferences.validate()?;
+        let prepared = prepare_cached(&app, preferences.settings)?;
         let Some(file) = app
             .dialog()
             .file()
@@ -179,8 +281,7 @@ async fn export_project(
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
         check_destination(&path, &session(&app)?.protected_legacy)?;
-        let bytes = export::export(complete.jpeg, complete.pdf, complete.html)?;
-        document::write_atomic(&path, &bytes)?;
+        document::write_atomic(&path, &prepared.bytes)?;
         session(&app)?.preferences = preferences;
         Ok(Some(path.display().to_string()))
     })
@@ -193,6 +294,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             initial,
+            estimate_export,
             import_image,
             import_pdf,
             import_html,
@@ -202,4 +304,47 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("failed to run PolyMe");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use export::ExportMode;
+
+    fn prepared() -> Arc<PreparedExport> {
+        Arc::new(PreparedExport {
+            bytes: vec![1],
+            estimate: SizeEstimate {
+                total_bytes: 1,
+                jpeg_bytes: 1,
+                pdf_bytes: 0,
+                html_bytes: 0,
+                overhead_bytes: 0,
+            },
+        })
+    }
+
+    #[test]
+    fn cache_is_keyed_and_stale_work_cannot_replace_it() {
+        let mut session = Session::default();
+        let settings = ExportSettings::default();
+        let custom = ExportSettings {
+            mode: ExportMode::Custom,
+            ..settings
+        };
+        let first = prepared();
+        session.publish(0, 0, settings, Arc::clone(&first)).unwrap();
+        assert!(Arc::ptr_eq(&session.cached(settings).unwrap(), &first));
+        assert!(session.cached(custom).is_none());
+
+        session.request += 1;
+        let second = prepared();
+        session.publish(0, 1, custom, Arc::clone(&second)).unwrap();
+        assert!(session.publish(0, 0, settings, first).is_err());
+        assert!(Arc::ptr_eq(&session.cached(custom).unwrap(), &second));
+
+        session.invalidate();
+        assert!(session.cached(custom).is_none());
+        assert!(session.publish(0, 1, custom, second).is_err());
+    }
 }

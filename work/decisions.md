@@ -14,3 +14,7 @@
 - User pause: stop implementation while user sleeps; preserve changes and resume from durable state only when requested.
 
 - User explicitly resumed the MVP; finalize existing reviewed implementation without computer use. Reuse passing check evidence and verified executable. Manual UI/viewer testing remains with user.
+
+- M5. The user accepted the three export options and requested a size estimate before export. Measure the actual prepared bytes in memory including wrapping overhead, keep only the latest result and avoid a target size limit. Preserve quality is the default. Optimize prioritizes avoiding size increases. Custom offers image quality, maximum dimensions and PDF compression. Keep uploaded sources unchanged when changing modes.
+
+- M5 supersedes M4 JPEG normalization for newly imported assets. Keep validated JPEG data through its end marker, including any EXIF metadata. Previous re-encoding cannot be undone for older projects. Optimize tries quality 78 and a 1,600 px long edge without enlarging images. Keep the smaller compatible JPEG and PDF independently, with the Preserve output as a fallback. Count HTML encoding expansion as overhead.

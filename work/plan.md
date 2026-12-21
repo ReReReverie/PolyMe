@@ -2,6 +2,15 @@
 
 ## Goal and scope
 
+### M5 approved change — export options and size preview
+
+The user accepted Preserve quality (default), Optimize and Custom. Show each source size and the estimated combined file size before export. There is no required output-size target. Existing input safety limits still apply.
+
+- Preserve quality avoids unnecessary JPEG recompression. Optimize uses a smaller image when useful and lossless PDF compression without increasing the output over Preserve. Custom controls JPEG quality, maximum long edge and PDF compression independently. Keep source assets unchanged when switching modes.
+- Measure the actual prepared output in memory, including the encoded HTML, rewritten PDF and container overhead. Use the same preparation path for preview and writing. Update on all asset and setting changes. Clear stale sizes, debounce rapid changes, avoid overlapping expensive jobs and show errors without losing inputs.
+- Keep project save/reopen, legacy recovery, viewer choices, single-file export and atomic writes. Save settings with projects and use sensible defaults for older files.
+- Verify sizes, modes, replacement, persistence and error paths through CLI checks. Run formatting, lint, tests, frontend and Windows release builds. No application or viewer launches. Commit locally with a short title and do not push.
+
 ### M4 approved change — independent source files
 
 The user requested independent JPEG, PDF and HTML uploads combined into one export. This supersedes the title/description generator for new projects. The same manager continues on Astra High with Luna Max implementation workers. The user will test the UI and viewers manually. No desktop automation or viewer launches.

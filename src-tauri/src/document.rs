@@ -1,3 +1,4 @@
+use crate::export::ExportSettings;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use image::{codecs::jpeg::JpegEncoder, DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 use serde::{Deserialize, Serialize};
@@ -33,6 +34,14 @@ pub enum HtmlViewer {
 pub struct Preferences {
     pub pdf_viewer: PdfViewer,
     pub html_viewer: HtmlViewer,
+    #[serde(default)]
+    pub settings: ExportSettings,
+}
+
+impl Preferences {
+    pub fn validate(self) -> Result<(), String> {
+        self.settings.validate()
+    }
 }
 
 #[derive(Clone)]
@@ -99,7 +108,15 @@ pub struct Snapshot {
     pub html: Option<String>,
     pub preview: Option<String>,
     pub preferences: Preferences,
+    pub sizes: SourceSizes,
     pub notice: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct SourceSizes {
+    pub jpeg: Option<usize>,
+    pub pdf: Option<usize>,
+    pub html: Option<usize>,
 }
 
 pub fn snapshot(
@@ -117,6 +134,11 @@ pub fn snapshot(
             .map(|asset| preview(&asset.bytes))
             .transpose()?,
         preferences,
+        sizes: SourceSizes {
+            jpeg: assets.jpeg.as_ref().map(|asset| asset.bytes.len()),
+            pdf: assets.pdf.as_ref().map(|asset| asset.bytes.len()),
+            html: assets.html.as_ref().map(|asset| asset.bytes.len()),
+        },
         notice,
     })
 }
@@ -167,9 +189,53 @@ pub fn validate_export_image(jpeg: &[u8]) -> Result<(), String> {
 }
 
 pub fn import_jpeg(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let jpeg = encode_jpeg(&decode_jpeg(bytes)?)?;
-    validate_export_image(&jpeg)?;
-    Ok(jpeg)
+    if bytes.len() > MAX_JPEG || !bytes.starts_with(&[0xff, 0xd8]) {
+        return Err("Choose a JPEG file no larger than 12 MiB.".into());
+    }
+    // Walk JPEG segments and entropy-coded scans so embedded thumbnails cannot
+    // be mistaken for the end of the main image.
+    let mut position = 2;
+    let mut in_scan = false;
+    loop {
+        if in_scan {
+            while position < bytes.len() && bytes[position] != 0xff {
+                position += 1;
+            }
+        }
+        if bytes.get(position) != Some(&0xff) {
+            return Err("JPEG is missing a valid end marker. Save a clean JPEG copy.".into());
+        }
+        while bytes.get(position) == Some(&0xff) {
+            position += 1;
+        }
+        let marker = *bytes.get(position).ok_or("Incomplete JPEG marker.")?;
+        position += 1;
+        if in_scan && (marker == 0 || (0xd0..=0xd7).contains(&marker)) {
+            continue;
+        }
+        in_scan = false;
+        match marker {
+            0xd9 => {
+                let jpeg = &bytes[..position];
+                decode_jpeg(jpeg)?;
+                validate_export_image(jpeg)?;
+                return Ok(jpeg.to_vec());
+            }
+            0xd8 | 0x00 | 0xd0..=0xd7 => return Err("Invalid JPEG marker sequence.".into()),
+            0x01 => continue,
+            _ => {
+                let length = bytes
+                    .get(position..position + 2)
+                    .ok_or("Incomplete JPEG segment.")?;
+                let length = usize::from(u16::from_be_bytes([length[0], length[1]]));
+                if length < 2 || position + length > bytes.len() {
+                    return Err("Invalid JPEG segment length.".into());
+                }
+                position += length;
+                in_scan = marker == 0xda;
+            }
+        }
+    }
 }
 
 fn preview(bytes: &[u8]) -> Result<String, String> {
@@ -259,6 +325,7 @@ fn store(asset: &Option<Asset>) -> Option<StoredAsset> {
 }
 
 pub fn serialize(assets: &Assets, preferences: Preferences) -> Result<Vec<u8>, String> {
+    preferences.validate()?;
     let project = Project {
         version: 2,
         preferences,
@@ -288,23 +355,7 @@ fn restore(slot: Slot, stored: Option<StoredAsset>) -> Result<Option<Asset>, Str
         return Err("Embedded asset exceeds its size limit.".into());
     }
     match slot {
-        Slot::Jpeg => {
-            // Normalize only when orientation metadata requires a transform.
-            let orientation = {
-                let reader = ImageReader::with_format(Cursor::new(&bytes), ImageFormat::Jpeg);
-                let mut decoder = reader
-                    .into_decoder()
-                    .map_err(|e| format!("Invalid project JPEG: {e}"))?;
-                decoder
-                    .orientation()
-                    .map_err(|e| format!("Invalid JPEG orientation: {e}"))?
-            };
-            if orientation != image::metadata::Orientation::NoTransforms {
-                return import_asset(slot, stored.name, &bytes).map(Some);
-            }
-            decode_jpeg(&bytes)?;
-            validate_export_image(&bytes)?;
-        }
+        Slot::Jpeg => return import_asset(slot, stored.name, &bytes).map(Some),
         Slot::Pdf => crate::export::validate_pdf(&bytes)?,
         Slot::Html => crate::export::validate_html(&bytes)?,
     }
@@ -346,6 +397,7 @@ pub fn deserialize(bytes: &[u8]) -> Result<Restored, String> {
                 preferences: Preferences {
                     pdf_viewer: project.fields.pdf_viewer,
                     html_viewer: project.fields.html_viewer,
+                    ..Preferences::default()
                 },
                 legacy: true,
             })
@@ -353,6 +405,7 @@ pub fn deserialize(bytes: &[u8]) -> Result<Restored, String> {
         2 => {
             let project: Project =
                 serde_json::from_slice(bytes).map_err(|e| format!("Invalid project: {e}"))?;
+            project.preferences.validate()?;
             Ok(Restored {
                 assets: Assets {
                     jpeg: restore(Slot::Jpeg, project.jpeg)?,
@@ -435,6 +488,10 @@ mod tests {
         let preferences = Preferences {
             pdf_viewer: PdfViewer::Acrobat,
             html_viewer: HtmlViewer::Firefox,
+            settings: ExportSettings {
+                mode: crate::export::ExportMode::Optimize,
+                ..ExportSettings::default()
+            },
         };
         let mut assets = Assets::default();
         assets.replace(
@@ -498,6 +555,65 @@ mod tests {
         assert!(recovered.preferences.html_viewer == HtmlViewer::Firefox);
         assert!(deserialize(br#"{"version":99}"#).is_err());
         assert!(deserialize(&vec![0; MAX_PROJECT + 1]).is_err());
+    }
+
+    #[test]
+    fn preserves_jpeg_bytes_and_discards_trailing_data() {
+        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
+        let mut source = jpeg.clone();
+        source.extend_from_slice(b"unrelated trailing data");
+        assert_eq!(import_jpeg(&source).unwrap(), jpeg);
+
+        // An embedded marker in a length-delimited segment is not the image end.
+        let mut with_metadata = vec![0xff, 0xd8, 0xff, 0xe1, 0, 6, 0xff, 0xd9, 1, 2];
+        with_metadata.extend_from_slice(&jpeg[2..]);
+        assert_eq!(import_jpeg(&with_metadata).unwrap(), with_metadata);
+        assert!(import_jpeg(&jpeg[..jpeg.len() - 2]).is_err());
+    }
+
+    #[test]
+    fn settings_round_trip_and_older_projects_default() {
+        use crate::export::ExportMode;
+        let settings = ExportSettings {
+            mode: ExportMode::Custom,
+            quality: 61,
+            max_edge: 1200,
+            compress_pdf: false,
+        };
+        let preferences = Preferences {
+            settings,
+            ..Preferences::default()
+        };
+        let mut assets = Assets::default();
+        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
+        assets.replace(
+            Slot::Jpeg,
+            import_asset(Slot::Jpeg, "photo.jpg".into(), &jpeg).unwrap(),
+        );
+        let bytes = serialize(&assets, preferences).unwrap();
+        let restored = deserialize(&bytes).unwrap();
+        assert!(restored.preferences.settings == settings);
+        let sizes = snapshot(&restored.assets, restored.preferences, None)
+            .unwrap()
+            .sizes;
+        assert_eq!(sizes.jpeg, Some(jpeg.len()));
+        assert_eq!(sizes.pdf, None);
+
+        let mut old: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        old["preferences"]
+            .as_object_mut()
+            .unwrap()
+            .remove("settings");
+        let restored = deserialize(&serde_json::to_vec(&old).unwrap()).unwrap();
+        assert!(restored.preferences.settings == ExportSettings::default());
+        let invalid = Preferences {
+            settings: ExportSettings {
+                quality: 0,
+                ..settings
+            },
+            ..preferences
+        };
+        assert!(serialize(&assets, invalid).is_err());
     }
 
     #[test]

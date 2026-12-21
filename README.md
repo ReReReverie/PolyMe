@@ -20,13 +20,17 @@ The release executable is at `src-tauri/target/release/polyme.exe`.
 
 Choose a JPEG, PDF and HTML file independently. Each choice replaces only its own file. The editor starts empty and permits partial project saves. All three files are required for export. PDF and HTML viewer preferences are independent and do not certify compatibility.
 
-Save a `.polyme` project to preserve the original PDF and HTML bytes, normalized JPEG, and preferences without relying on original paths. Opening a project restores them. There is no autosave. Save before opening another project or closing PolyMe. Export may rewrite the PDF structure to relocate its index while preserving its pages and text.
+Save a `.polyme` project to preserve the source assets and preferences without relying on original paths. Opening a project restores them. There is no autosave. Save before opening another project or closing PolyMe. Export may rewrite the PDF structure to relocate its index while preserving its pages and text.
+
+Preserve quality is the default export mode. Optimize tries JPEG quality 78 with a maximum long edge of 1,600 pixels and lossless PDF compression. It keeps the smaller result, so it can retain the original JPEG and its metadata. Custom lets you select JPEG quality, maximum long edge and lossless PDF compression independently. A maximum edge of zero keeps the original dimensions. The editor estimates the actual prepared file size before export.
+
+JPEG imports retain their original image bytes and metadata through the end marker. Trailing data is removed. Preview respects orientation metadata. Preserve retains metadata, including potentially sensitive location information. Custom JPEG encoding can remove that metadata.
 
 Version 1 projects can recover their JPEG and viewer preferences. The original is protected from overwrite during the session. Save the recovered project under a new name. Legacy title and description remain in the original file.
 
 ## Input limits
 
-- JPEG: 12 MiB, 12 megapixels and 8,192 pixels per side. Imported images are orientation-normalized and re-encoded.
+- JPEG: 12 MiB, 12 megapixels and 8,192 pixels per side. Incompatible JPEG comment sequences are rejected.
 - PDF: 25 MiB and 1–200 pages. Use an unencrypted, static PDF without forms or active content. Standard web links are disabled during export. Other unsupported actions are rejected.
 - HTML: 8 MiB, UTF-8, static and self-contained. Use embedded data URLs for images and local anchors for links. Scripts and frames are unsupported in the input. External stylesheets and images are not bundled. PolyMe's local wrapper uses JavaScript to display the document in a sandbox.
 - Project: 61 MiB. Unsupported byte sequences can prevent export; the editor reports an actionable error. Canceled or invalid imports preserve the previous selection.
@@ -38,6 +42,7 @@ Version 1 projects can recover their JPEG and viewer preferences. The original i
 3. Choose different viewer preferences, save a partial or complete project, close PolyMe, and reopen it. Confirm assets and preferences are restored.
 4. Export, close PolyMe, and rename the same file through `.jpg`, `.pdf`, and `.html`. Compare `Get-FileHash` after each rename.
 5. Open the JPG in Photos, the PDF in the selected PDF viewer, and HTML in the selected browser. Check the actual PDF pages and text and the supplied HTML content. Disconnect the network and reopen HTML. Record viewer versions and results.
+6. Change between Preserve, Optimize and Custom. Check that the source sizes stay unchanged and the estimate updates. Export each mode and compare the actual file length with the displayed estimate. Try invalid Custom values and confirm export is disabled until corrected.
 
 ## Checks
 

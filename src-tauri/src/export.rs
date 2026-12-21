@@ -1,11 +1,65 @@
 use crate::document::{decode_jpeg, validate_export_image};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use image::{codecs::jpeg::JpegEncoder, imageops::FilterType};
 use lopdf::{xref::XrefType, Document, Object};
 use scraper::{Html, Selector};
+use serde::{Deserialize, Serialize};
 
 const MAX_PDF: usize = 25 * 1024 * 1024;
 const MAX_HTML: usize = 8 * 1024 * 1024;
 const MAX_PAGES: usize = 200;
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportMode {
+    #[default]
+    Preserve,
+    Optimize,
+    Custom,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Eq, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct ExportSettings {
+    pub mode: ExportMode,
+    pub quality: u8,
+    pub max_edge: u32,
+    pub compress_pdf: bool,
+}
+
+impl Default for ExportSettings {
+    fn default() -> Self {
+        Self {
+            mode: ExportMode::Preserve,
+            quality: 85,
+            max_edge: 0,
+            compress_pdf: true,
+        }
+    }
+}
+
+impl ExportSettings {
+    pub fn validate(self) -> Result<(), String> {
+        if !(1..=100).contains(&self.quality) || self.max_edge > 8192 {
+            return Err("JPEG quality must be 1–100 and maximum edge must be 0–8192.".into());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct SizeEstimate {
+    pub total_bytes: usize,
+    pub jpeg_bytes: usize,
+    pub pdf_bytes: usize,
+    pub html_bytes: usize,
+    pub overhead_bytes: usize,
+}
+
+pub struct PreparedExport {
+    pub bytes: Vec<u8>,
+    pub estimate: SizeEstimate,
+}
 
 fn inspect_object(object: &Object, depth: usize) -> Result<(), String> {
     if depth > 64 {
@@ -95,7 +149,8 @@ fn load_pdf(pdf: &[u8]) -> Result<Document, String> {
 }
 
 pub fn validate_pdf(pdf: &[u8]) -> Result<(), String> {
-    append_pdf(&mut vec![0; 6], load_pdf(pdf)?)
+    let pdf = serialize_pdf(load_pdf(pdf)?)?;
+    append_pdf(&mut vec![0; 6], &pdf)
 }
 
 pub fn validate_html(html: &[u8]) -> Result<(), String> {
@@ -197,7 +252,7 @@ fn append_comment(out: &mut Vec<u8>, content: &[u8]) -> Result<(), String> {
 }
 
 // Relocate the table emitted by lopdf. Stream contents and PDF objects remain untouched.
-fn append_pdf(out: &mut Vec<u8>, mut doc: Document) -> Result<(), String> {
+fn serialize_pdf(mut doc: Document) -> Result<Vec<u8>, String> {
     doc.reference_table.cross_reference_type = XrefType::CrossReferenceTable;
     if matches!(doc.trailer.get(b"Type"), Ok(Object::Name(name)) if name == b"XRef") {
         for key in [
@@ -222,6 +277,10 @@ fn append_pdf(out: &mut Vec<u8>, mut doc: Document) -> Result<(), String> {
     {
         return Err("PDF contains bytes incompatible with the offline HTML view. Save a simplified PDF copy.".into());
     }
+    Ok(pdf)
+}
+
+fn append_pdf(out: &mut Vec<u8>, pdf: &[u8]) -> Result<(), String> {
     let marker = b"startxref\n";
     let end = pdf
         .windows(marker.len())
@@ -265,11 +324,7 @@ fn append_pdf(out: &mut Vec<u8>, mut doc: Document) -> Result<(), String> {
     Ok(())
 }
 
-pub fn export(jpeg: &[u8], pdf: &[u8], html: &[u8]) -> Result<Vec<u8>, String> {
-    decode_jpeg(jpeg)?;
-    validate_export_image(jpeg)?;
-    let doc = load_pdf(pdf)?;
-    validate_html(html)?;
+fn assemble(jpeg: &[u8], pdf: &[u8], html: &[u8]) -> Result<PreparedExport, String> {
     let mut out = vec![0xff, 0xd8];
     let header = b"%PDF-1.7\n<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'\"><title>PolyMe document</title><style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block}</style></head><body><!--";
     append_comment(&mut out, header)?;
@@ -283,8 +338,102 @@ pub fn export(jpeg: &[u8], pdf: &[u8], html: &[u8]) -> Result<Vec<u8>, String> {
     append_comment(&mut out, bootstrap)?;
     out.extend_from_slice(&jpeg[2..]);
     out.push(b'\n');
-    append_pdf(&mut out, doc)?;
-    Ok(out)
+    let pdf_start = out.len();
+    append_pdf(&mut out, pdf)?;
+    let pdf_bytes = out.len() - pdf_start;
+    let estimate = SizeEstimate {
+        total_bytes: out.len(),
+        jpeg_bytes: jpeg.len(),
+        pdf_bytes,
+        html_bytes: html.len(),
+        overhead_bytes: out.len() - jpeg.len() - pdf_bytes - html.len(),
+    };
+    Ok(PreparedExport {
+        bytes: out,
+        estimate,
+    })
+}
+
+fn prepare_jpeg(
+    source: &image::DynamicImage,
+    quality: u8,
+    max_edge: u32,
+) -> Result<Vec<u8>, String> {
+    let resized;
+    let image = if max_edge != 0 && source.width().max(source.height()) > max_edge {
+        resized = source.resize(max_edge, max_edge, FilterType::Lanczos3);
+        &resized
+    } else {
+        source
+    };
+    let mut bytes = Vec::new();
+    JpegEncoder::new_with_quality(&mut bytes, quality)
+        .encode_image(image)
+        .map_err(|e| format!("Could not prepare JPEG: {e}"))?;
+    validate_export_image(&bytes)?;
+    Ok(bytes)
+}
+
+fn prepare_pdf(doc: Document, compress: bool) -> Result<Vec<u8>, String> {
+    if !compress {
+        return serialize_pdf(doc);
+    }
+    let baseline = serialize_pdf(doc.clone())?;
+    let mut compressed = doc;
+    compressed.compress();
+    match serialize_pdf(compressed) {
+        Ok(candidate) if candidate.len() < baseline.len() => Ok(candidate),
+        _ => Ok(baseline),
+    }
+}
+
+pub fn prepare(
+    jpeg: &[u8],
+    pdf: &[u8],
+    html: &[u8],
+    settings: ExportSettings,
+) -> Result<PreparedExport, String> {
+    settings.validate()?;
+    let image = decode_jpeg(jpeg)?;
+    validate_export_image(jpeg)?;
+    let doc = load_pdf(pdf)?;
+    validate_html(html)?;
+    match settings.mode {
+        ExportMode::Preserve => assemble(jpeg, &prepare_pdf(doc, false)?, html),
+        ExportMode::Custom => {
+            let prepared = prepare_jpeg(&image, settings.quality, settings.max_edge)?;
+            assemble(&prepared, &prepare_pdf(doc, settings.compress_pdf)?, html)
+        }
+        ExportMode::Optimize => {
+            let original_pdf = serialize_pdf(doc.clone())?;
+            let baseline = assemble(jpeg, &original_pdf, html)?;
+            let prepared = prepare_jpeg(&image, 78, 1600)
+                .ok()
+                .filter(|bytes| bytes.len() < jpeg.len());
+            let mut compressed = doc;
+            compressed.compress();
+            let compressed_pdf = serialize_pdf(compressed)
+                .ok()
+                .filter(|bytes| bytes.len() < original_pdf.len());
+            if prepared.is_none() && compressed_pdf.is_none() {
+                return Ok(baseline);
+            }
+            let candidate = assemble(
+                prepared.as_deref().unwrap_or(jpeg),
+                compressed_pdf.as_deref().unwrap_or(&original_pdf),
+                html,
+            );
+            match candidate {
+                Ok(candidate) if candidate.bytes.len() < baseline.bytes.len() => Ok(candidate),
+                _ => Ok(baseline),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+fn export(jpeg: &[u8], pdf: &[u8], html: &[u8]) -> Result<Vec<u8>, String> {
+    prepare(jpeg, pdf, html, ExportSettings::default()).map(|prepared| prepared.bytes)
 }
 
 #[cfg(test)]
@@ -300,7 +449,10 @@ mod tests {
         });
         let mut kids = Vec::new();
         for text in ["First page: Alpine survey", "Second page: River survey"] {
-            let stream = format!("BT /F1 12 Tf 72 720 Td ({text}) Tj ET");
+            let stream = format!(
+                "BT /F1 12 Tf 72 720 Td ({text}) Tj ET\n{}",
+                "% padding\n".repeat(2048)
+            );
             let contents = doc.add_object(Stream::new(dictionary! {}, stream.into_bytes()));
             let page = doc.add_object(dictionary! {
                 "Type" => "Page", "Parent" => pages,
@@ -345,6 +497,154 @@ mod tests {
         let mut bytes = Vec::new();
         doc.save_to(&mut bytes).unwrap();
         assert!(validate_pdf(&bytes).is_ok());
+    }
+
+    fn large_jpeg() -> Vec<u8> {
+        let mut seed = 17u32;
+        let image = image::RgbImage::from_fn(1800, 240, |_, _| {
+            let mut channels = [0; 3];
+            for channel in &mut channels {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                *channel = (seed >> 24) as u8;
+            }
+            image::Rgb(channels)
+        });
+        let mut bytes = Vec::new();
+        JpegEncoder::new_with_quality(&mut bytes, 95)
+            .encode_image(&image)
+            .unwrap();
+        bytes
+    }
+
+    #[test]
+    fn settings_prepare_real_sizes_without_mutating_sources() {
+        let jpeg = large_jpeg();
+        let pdf = fixture_pdf();
+        let html = b"<html><body><h1>Offline portfolio marker</h1></body></html>";
+        let original = (jpeg.clone(), pdf.clone(), html.to_vec());
+        let preserve = prepare(&jpeg, &pdf, html, ExportSettings::default()).unwrap();
+        let optimize = prepare(
+            &jpeg,
+            &pdf,
+            html,
+            ExportSettings {
+                mode: ExportMode::Optimize,
+                ..ExportSettings::default()
+            },
+        )
+        .unwrap();
+        let custom = prepare(
+            &jpeg,
+            &pdf,
+            html,
+            ExportSettings {
+                mode: ExportMode::Custom,
+                quality: 60,
+                max_edge: 100,
+                compress_pdf: false,
+            },
+        )
+        .unwrap();
+        assert!(optimize.bytes.len() <= preserve.bytes.len());
+        assert!(optimize.estimate.pdf_bytes < preserve.estimate.pdf_bytes);
+        let dimensions = |bytes: &[u8]| {
+            let image = decode_jpeg(bytes).unwrap();
+            (image.width(), image.height())
+        };
+        assert_eq!(dimensions(&preserve.bytes), (1800, 240));
+        assert_eq!(dimensions(&optimize.bytes).0, 1600);
+        assert_eq!(dimensions(&custom.bytes).0, 100);
+        for result in [&preserve, &optimize, &custom] {
+            let e = result.estimate;
+            assert_eq!(e.total_bytes, result.bytes.len());
+            assert_eq!(
+                e.total_bytes,
+                e.jpeg_bytes + e.pdf_bytes + e.html_bytes + e.overhead_bytes
+            );
+        }
+        assert_eq!((jpeg, pdf, html.to_vec()), original);
+        if std::env::var_os("POLYME_WRITE_VERIFICATION").is_some() {
+            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../work/verification");
+            std::fs::create_dir_all(&dir).unwrap();
+            for (name, result) in [
+                ("preserve", preserve),
+                ("optimize", optimize),
+                ("custom", custom),
+            ] {
+                std::fs::write(dir.join(format!("{name}.polyme-test")), result.bytes).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn custom_settings_do_not_upscale_and_validate_ranges() {
+        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
+        let pdf = fixture_pdf();
+        let html = b"<p>Small document</p>";
+        let settings = ExportSettings {
+            mode: ExportMode::Custom,
+            max_edge: 8192,
+            ..ExportSettings::default()
+        };
+        let result = prepare(&jpeg, &pdf, html, settings).unwrap();
+        let image = decode_jpeg(&result.bytes).unwrap();
+        assert_eq!((image.width(), image.height()), (320, 180));
+        assert!(prepare(
+            &jpeg,
+            &pdf,
+            html,
+            ExportSettings {
+                quality: 0,
+                ..settings
+            }
+        )
+        .is_err());
+        assert!(prepare(
+            &jpeg,
+            &pdf,
+            html,
+            ExportSettings {
+                quality: 101,
+                ..settings
+            }
+        )
+        .is_err());
+        assert!(prepare(
+            &jpeg,
+            &pdf,
+            html,
+            ExportSettings {
+                max_edge: 8193,
+                ..settings
+            }
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn custom_pdf_compression_is_independent_of_jpeg_quality() {
+        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
+        let pdf = fixture_pdf();
+        let html = b"<p>Offline</p>";
+        let settings = ExportSettings {
+            mode: ExportMode::Custom,
+            quality: 65,
+            compress_pdf: false,
+            ..ExportSettings::default()
+        };
+        let plain = prepare(&jpeg, &pdf, html, settings).unwrap();
+        let compressed = prepare(
+            &jpeg,
+            &pdf,
+            html,
+            ExportSettings {
+                compress_pdf: true,
+                ..settings
+            },
+        )
+        .unwrap();
+        assert_eq!(plain.estimate.jpeg_bytes, compressed.estimate.jpeg_bytes);
+        assert!(compressed.estimate.pdf_bytes < plain.estimate.pdf_bytes);
     }
 
     #[test]

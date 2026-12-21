@@ -28,22 +28,48 @@
               <img id="preview" alt="Selected JPEG preview" hidden />
             </div>
             <p id="jpeg-name" class="filename">No file selected</p>
+            <p id="jpeg-size" class="file-size">—</p>
             <button id="choose-jpeg" type="button">Choose JPEG</button>
           </article>
           <article class="source">
             <div class="source-heading"><h3>PDF</h3><span id="pdf-state" class="state">Empty</span></div>
             <p id="pdf-name" class="filename">No file selected</p>
+            <p id="pdf-size" class="file-size">—</p>
             <button id="choose-pdf" type="button">Choose PDF</button>
           </article>
           <article class="source">
             <div class="source-heading"><h3>HTML</h3><span id="html-state" class="state">Empty</span></div>
             <p id="html-name" class="filename">No file selected</p>
+            <p id="html-size" class="file-size">—</p>
             <button id="choose-html" type="button">Choose HTML</button>
           </article>
         </div>
       </section>
-      <section class="preferences" aria-labelledby="preferences-heading">
-        <h2 id="preferences-heading">Viewer preferences</h2>
+      <section class="preferences" aria-labelledby="settings-heading">
+        <h2 id="settings-heading">Export settings</h2>
+        <label for="mode" class="mode-label">Quality mode
+          <select id="mode">
+            <option value="preserve">Preserve quality</option>
+            <option value="optimize">Optimize</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <p id="mode-hint" class="hint"></p>
+        <div id="custom-settings" hidden>
+          <div class="columns">
+            <label for="quality">JPEG quality (1–100)
+              <input id="quality" type="number" min="1" max="100" step="1" value="85" required />
+            </label>
+            <label for="max-edge">Maximum long edge (px)
+              <input id="max-edge" type="number" min="0" max="8192" step="1" value="0" required />
+            </label>
+          </div>
+          <label class="check"><input id="compress-pdf" type="checkbox" checked /> Lossless PDF compression</label>
+          <p class="hint">Use 0 for the original dimensions. Images are never enlarged.</p>
+        </div>
+      </section>
+      <details class="preferences viewers">
+        <summary>Viewer preferences</summary>
         <div class="columns">
           <label for="pdf">PDF viewer
             <select id="pdf">
@@ -62,6 +88,20 @@
           </label>
         </div>
         <p class="hint">Preferences are saved with the project. Viewer compatibility requires manual testing.</p>
+      </details>
+      <section class="estimate" aria-labelledby="estimate-heading">
+        <div class="section-heading">
+          <h2 id="estimate-heading">Estimated export size</h2>
+          <strong id="estimate-total">—</strong>
+        </div>
+        <p id="estimate-status" class="hint" role="status" aria-live="polite">Select all three files to estimate.</p>
+        <div id="breakdown" class="breakdown" hidden>
+          <span>JPEG <b id="estimate-jpeg"></b></span>
+          <span>PDF <b id="estimate-pdf"></b></span>
+          <span>HTML <b id="estimate-html"></b></span>
+          <span>Overhead <b id="estimate-overhead"></b></span>
+        </div>
+        <button id="retry-estimate" type="button" hidden>Retry estimate</button>
       </section>
       <footer>
         <button id="save" type="button">Save project</button>
