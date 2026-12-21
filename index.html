@@ -7,25 +7,45 @@
 </head>
 <body>
   <main>
-    <header><span class="eyebrow">POLYME / OFFLINE EDITOR</span><h1>Portfolio editor</h1></header>
+    <header class="masthead">
+      <div>
+        <div class="eyebrow">POLYME <span aria-hidden="true">/</span> OFFLINE WORKSPACE</div>
+        <h1>File mixer</h1>
+      </div>
+      <button id="open" type="button" disabled>Open project</button>
+    </header>
     <fieldset id="editor" disabled>
-      <section class="panel">
-        <h2>Image</h2>
-        <img id="preview" alt="Current portfolio image" />
-        <button id="import" type="button">Replace JPEG</button>
+      <section aria-labelledby="sources-heading">
+        <div class="section-heading">
+          <h2 id="sources-heading">Source files</h2>
+          <span id="readiness" class="badge">0 of 3 selected</span>
+        </div>
+        <div class="sources">
+          <article class="source">
+            <div class="source-heading"><h3>JPEG</h3><span id="jpeg-state" class="state">Empty</span></div>
+            <div class="preview-box">
+              <span id="placeholder">Image preview</span>
+              <img id="preview" alt="Selected JPEG preview" hidden />
+            </div>
+            <p id="jpeg-name" class="filename">No file selected</p>
+            <button id="choose-jpeg" type="button">Choose JPEG</button>
+          </article>
+          <article class="source">
+            <div class="source-heading"><h3>PDF</h3><span id="pdf-state" class="state">Empty</span></div>
+            <p id="pdf-name" class="filename">No file selected</p>
+            <button id="choose-pdf" type="button">Choose PDF</button>
+          </article>
+          <article class="source">
+            <div class="source-heading"><h3>HTML</h3><span id="html-state" class="state">Empty</span></div>
+            <p id="html-name" class="filename">No file selected</p>
+            <button id="choose-html" type="button">Choose HTML</button>
+          </article>
+        </div>
       </section>
-      <section class="panel">
-        <h2>Document</h2>
-        <label for="title">Title</label>
-        <input id="title" maxlength="80" required />
-        <label for="description">Description</label>
-        <textarea id="description" maxlength="1200" rows="5"></textarea>
-      </section>
-      <section class="panel">
-        <h2>Viewer preferences</h2>
-        <p>Selections are preferences. Compatibility remains unverified until you test the export.</p>
+      <section class="preferences" aria-labelledby="preferences-heading">
+        <h2 id="preferences-heading">Viewer preferences</h2>
         <div class="columns">
-          <label>PDF viewer
+          <label for="pdf">PDF viewer
             <select id="pdf">
               <option value="chrome">Chrome</option>
               <option value="firefox">Firefox</option>
@@ -33,7 +53,7 @@
               <option value="acrobat">Adobe Acrobat</option>
             </select>
           </label>
-          <label>HTML viewer
+          <label for="html">HTML viewer
             <select id="html">
               <option value="chrome">Chrome</option>
               <option value="firefox">Firefox</option>
@@ -41,14 +61,15 @@
             </select>
           </label>
         </div>
+        <p class="hint">Preferences are saved with the project. Viewer compatibility requires manual testing.</p>
       </section>
       <footer>
-        <button id="open" type="button">Open project</button>
         <button id="save" type="button">Save project</button>
-        <button id="export" class="primary" type="button">Export file</button>
+        <button id="export" class="primary" type="button" disabled>Export file</button>
       </footer>
     </fieldset>
-    <p id="status" role="status" aria-live="polite"></p>
+    <p id="status" role="status" aria-live="polite">Loading workspace…</p>
+    <button id="retry" type="button" hidden>Retry loading</button>
   </main>
   <script type="module" src="/src/main.ts"></script>
 </body>

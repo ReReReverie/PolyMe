@@ -1,9 +1,10 @@
-# Tasks
+# PolyMe tasks
 
-| ID | Assignment | Chat | Owned files | Status | Dependencies |
-|---|---|---|---|---|---|
-| M1 | Tauri scaffold and synthetic same-byte feasibility | 01a29516-f981-7a11-93f7-f9a188e858be | App/config, outputs/feasibility, work/handoffs/M1.md | committed 7052e37; checks/build passed; limited HTML observation | none |
-| M2 | Editable import/replace/fields/project persistence/viewer preferences/export MVP | 01a29516-f981-7a11-93f7-f9a188e858be | App/config/frontend, README, outputs/PolyMe.exe, work/handoffs/M2.md | implementation/source review/checks/build complete; local checkpoint assigned on codex/polyme-editable-mvp | user waived viewer gate |
-| M3 | UI and viewer matrix manual testing | user | no implementation assignment | pending user manual tests | MVP executable |
+| Task | Luna Max chat | Ownership | Status and evidence | Dependencies |
+|---|---|---|---|---|
+| M4U | 01a296ec-5ba7-7dd3-8a0e-09e29e7ef5c6 | index.html, src/main.ts, src/style.css | Done. npm run build passed, source reviewed, work/handoffs/M4U.md | Handed off |
+| M4E | 01a296ec-4609-7582-ad09-440177ded79c | export.rs, Cargo.toml and lock | Done. Three exporter tests passed, CLI output verified, work/handoffs/M4E.md | Handed off |
+| M4B | 01a29516-f981-7a11-93f7-f9a188e858be | main.rs, document.rs, README, gitignore, all integration fixes and final executable | Done. Integrated release and CLI checks passed. Manager verified portable hash. Local checkpoint owner, work/handoffs/M4B.md | M4U/E complete |
+| M3 | User | UI and viewer tests | Manual only, unverified | M4 release |
 
-Final evidence: work/handoffs/M2.md and historical M2-pause.md. Manager independently verified executable hash against release binary. Worker owns final local cohesive commit; manager shared records ready to stage. No more implementation assigned. No computer use/UI automation, no push/worktrees. Future fixes require user testing feedback or new instructions. Do not infer viewer compatibility from unit/build checks.
+Manager coordinates shared records. No push, worktree or app/viewer launches. Historical M1 at 7052e37 and M2 at 97bda52 are documented in work/handoffs/M1.md and M2.md.

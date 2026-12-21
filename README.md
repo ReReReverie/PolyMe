@@ -1,10 +1,10 @@
 # PolyMe
 
-PolyMe is an offline Windows portfolio editor that exports identical bytes for JPEG, PDF, and HTML views. Viewer compatibility depends on the exact export and viewer version. Test each export manually.
+PolyMe is an offline Windows editor for combining an independent JPEG, PDF and HTML document into one file. Rename the export to view each representation. Viewer compatibility remains unverified until tested.
 
 ## Run
 
-The portable executable is `outputs/PolyMe.exe`. Windows requires Microsoft Edge WebView2 Runtime. The PDF renderer uses the Windows Segoe UI font.
+Use `outputs/PolyMe.exe`. Windows requires Microsoft Edge WebView2 Runtime.
 
 To build from source, install Node.js, Rust with the MSVC toolchain, and Visual Studio C++ Build Tools.
 
@@ -14,27 +14,30 @@ npm run tauri -- dev
 npm run tauri -- build --no-bundle
 ```
 
-The release executable is also at `src-tauri/target/release/polyme.exe`.
+The release executable is at `src-tauri/target/release/polyme.exe`.
 
 ## Editing
 
-Replace the synthetic image with a JPEG, edit the title and description, and choose PDF and HTML viewer preferences independently. Save a `.polyme` project to preserve the fields and normalized image. Opening a project restores both. Export creates a single file; its extension can be changed without changing its bytes.
+Choose a JPEG, PDF and HTML file independently. Each choice replaces only its own file. The editor starts empty and permits partial project saves. All three files are required for export. PDF and HTML viewer preferences are independent and do not certify compatibility.
 
-There is no autosave. Save the project before opening another project or closing PolyMe.
+Save a `.polyme` project to preserve the original PDF and HTML bytes, normalized JPEG, and preferences without relying on original paths. Opening a project restores them. There is no autosave. Save before opening another project or closing PolyMe. Export may rewrite the PDF structure to relocate its index while preserving its pages and text.
 
-JPEG imports are limited to 12 MB, 12 megapixels, and 8,192 pixels per side. Images are orientation-normalized and re-encoded. A JPEG containing HTML comment terminators after normalization is rejected with a suggestion to re-export it. A rejected or canceled import leaves the current image intact.
+Version 1 projects can recover their JPEG and viewer preferences. The original is protected from overwrite during the session. Save the recovered project under a new name. Legacy title and description remain in the original file.
 
-PDF text is rasterized using Segoe UI, so it is not selectable or searchable. Unsupported glyphs and text that exceeds the one-page layout produce an error. The PDF renderer does not perform complex-script shaping. Viewer preferences are saved as unverified.
+## Input limits
 
-The HTML portfolio assembles its embedded image locally from segments using a small script. It has no network dependencies and is opened as a local file outside the editor.
+- JPEG: 12 MiB, 12 megapixels and 8,192 pixels per side. Imported images are orientation-normalized and re-encoded.
+- PDF: 25 MiB and 1–200 pages. Use an unencrypted, static PDF without forms or active content. Standard web links are disabled during export. Other unsupported actions are rejected.
+- HTML: 8 MiB, UTF-8, static and self-contained. Use embedded data URLs for images and local anchors for links. Scripts and frames are unsupported in the input. External stylesheets and images are not bundled. PolyMe's local wrapper uses JavaScript to display the document in a sandbox.
+- Project: 61 MiB. Unsupported byte sequences can prevent export; the editor reports an actionable error. Canceled or invalid imports preserve the previous selection.
 
 ## Manual test
 
-1. Replace the image with a JPEG, including one larger than 64 KB. Edit both text fields and choose different PDF and HTML viewers.
-2. Save a project, close the editor, reopen the project, and confirm the image, fields, and preferences.
-3. Cancel an import, then try an invalid or oversized JPEG. Confirm the previous image remains. Try saving to an unwritable location and confirm any existing file remains usable.
+1. Choose a JPEG, a multipage PDF with selectable text, and a self-contained HTML page. Confirm filenames, preview and readiness.
+2. Replace each file independently. Cancel a dialog and try an invalid or oversized input. Confirm other selections remain intact.
+3. Choose different viewer preferences, save a partial or complete project, close PolyMe, and reopen it. Confirm assets and preferences are restored.
 4. Export, close PolyMe, and rename the same file through `.jpg`, `.pdf`, and `.html`. Compare `Get-FileHash` after each rename.
-5. Open the JPG in Photos, the PDF in the selected PDF viewer, and the HTML in the selected browser. Confirm the image and the updated document text where applicable. Disconnect the network and reopen HTML. Record the viewer versions and outcomes.
+5. Open the JPG in Photos, the PDF in the selected PDF viewer, and HTML in the selected browser. Check the actual PDF pages and text and the supplied HTML content. Disconnect the network and reopen HTML. Record viewer versions and results.
 
 ## Checks
 
@@ -46,4 +49,4 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri -- build --no-bundle
 ```
 
-The original synthetic M1 artifact and its evidence remain in `outputs/feasibility` and `work/handoffs/M1.md`.
+Historical M1 evidence remains in `outputs/feasibility` and `work/handoffs/M1.md`.

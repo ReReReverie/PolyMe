@@ -2,37 +2,33 @@
 
 mod document;
 mod export;
-#[allow(dead_code)]
+#[cfg(test)]
 mod feasibility;
 
-use document::{Fields, MAX_JPEG, MAX_PROJECT};
-use serde::Serialize;
-use std::sync::Mutex;
+use document::{Assets, Preferences, Slot, Snapshot, MAX_PROJECT};
+use std::{
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
-struct Editor(Mutex<Vec<u8>>);
-
-#[derive(Serialize)]
-struct Loaded {
-    fields: Fields,
-    preview: String,
+#[derive(Default)]
+struct Session {
+    assets: Assets,
+    preferences: Preferences,
+    protected_legacy: Vec<PathBuf>,
 }
 
-fn current(app: &AppHandle) -> Result<Vec<u8>, String> {
+#[derive(Default)]
+struct Editor(Mutex<Session>);
+
+fn session(app: &AppHandle) -> Result<std::sync::MutexGuard<'_, Session>, String> {
     app.state::<Editor>()
+        .inner()
         .0
         .lock()
-        .map(|image| image.clone())
         .map_err(|_| "Editor state is unavailable.".into())
-}
-
-fn replace(app: &AppHandle, image: Vec<u8>) -> Result<(), String> {
-    *app.state::<Editor>()
-        .0
-        .lock()
-        .map_err(|_| "Editor state is unavailable.")? = image;
-    Ok(())
 }
 
 async fn blocking<T: Send + 'static>(
@@ -43,61 +39,109 @@ async fn blocking<T: Send + 'static>(
         .map_err(|e| e.to_string())?
 }
 
+fn filename(path: &Path) -> Result<String, String> {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .ok_or_else(|| "Choose a file with a valid name.".into())
+}
+
+fn check_destination(path: &Path, protected: &[PathBuf]) -> Result<(), String> {
+    if path.exists() {
+        let resolved = path
+            .canonicalize()
+            .map_err(|e| format!("Could not resolve destination: {e}"))?;
+        if protected.iter().any(|source| {
+            source
+                .to_string_lossy()
+                .eq_ignore_ascii_case(&resolved.to_string_lossy())
+        }) {
+            return Err(
+                "The original legacy project is protected. Choose a different destination.".into(),
+            );
+        }
+    }
+    Ok(())
+}
+
 #[tauri::command]
-async fn initial(app: AppHandle) -> Result<Loaded, String> {
+async fn initial(app: AppHandle) -> Result<Snapshot, String> {
     blocking(move || {
-        Ok(Loaded {
-            fields: Fields::default(),
-            preview: document::preview(&current(&app)?)?,
-        })
+        let state = session(&app)?;
+        document::snapshot(&state.assets, state.preferences, None)
     })
     .await
 }
 
-#[tauri::command]
-async fn import_image(app: AppHandle) -> Result<Option<String>, String> {
+async fn import_slot(app: AppHandle, slot: Slot) -> Result<Option<Snapshot>, String> {
     blocking(move || {
+        let (label, extensions): (&str, &[&str]) = match slot {
+            Slot::Jpeg => ("JPEG image", &["jpg", "jpeg"]),
+            Slot::Pdf => ("PDF document", &["pdf"]),
+            Slot::Html => ("Offline HTML", &["html", "htm"]),
+        };
         let Some(file) = app
             .dialog()
             .file()
-            .add_filter("JPEG image", &["jpg", "jpeg"])
+            .add_filter(label, extensions)
             .blocking_pick_file()
         else {
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
-        let image = document::import_jpeg(&document::read_limited(&path, MAX_JPEG)?)?;
-        let preview = document::preview(&image)?;
-        replace(&app, image)?;
-        Ok(Some(preview))
+        let bytes = document::read_limited(&path, slot.limit())?;
+        let asset = document::import_asset(slot, filename(&path)?, &bytes)?;
+        let mut state = session(&app)?;
+        let mut assets = state.assets.clone();
+        assets.replace(slot, asset);
+        let snapshot = document::snapshot(&assets, state.preferences, None)?;
+        state.assets = assets;
+        Ok(Some(snapshot))
     })
     .await
 }
 
 #[tauri::command]
-async fn open_project(app: AppHandle) -> Result<Option<Loaded>, String> {
+async fn import_image(app: AppHandle) -> Result<Option<Snapshot>, String> {
+    import_slot(app, Slot::Jpeg).await
+}
+
+#[tauri::command]
+async fn import_pdf(app: AppHandle) -> Result<Option<Snapshot>, String> {
+    import_slot(app, Slot::Pdf).await
+}
+
+#[tauri::command]
+async fn import_html(app: AppHandle) -> Result<Option<Snapshot>, String> {
+    import_slot(app, Slot::Html).await
+}
+
+#[tauri::command]
+async fn open_project(app: AppHandle) -> Result<Option<Snapshot>, String> {
     blocking(move || {
-        let Some(file) = app
-            .dialog()
-            .file()
-            .add_filter("PolyMe project", &["polyme"])
-            .blocking_pick_file()
-        else {
+        let Some(file) = app.dialog().file().add_filter("PolyMe project", &["polyme"]).blocking_pick_file() else {
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
-        let (fields, image) = document::deserialize(&document::read_limited(&path, MAX_PROJECT)?)?;
-        let preview = document::preview(&image)?;
-        replace(&app, image)?;
-        Ok(Some(Loaded { fields, preview }))
-    })
-    .await
+        let restored = document::deserialize(&document::read_limited(&path, MAX_PROJECT)?)?;
+        let legacy_path = if restored.legacy {
+            Some(path.canonicalize().map_err(|e| format!("Could not protect the original project: {e}"))?)
+        } else { None };
+        let notice = restored.legacy.then(|| "Legacy project recovered with its JPEG and viewer preferences. The original is protected. Save the new project under a different name; legacy title and description remain in the original.".into());
+        let snapshot = document::snapshot(&restored.assets, restored.preferences, notice)?;
+        let mut state = session(&app)?;
+        if let Some(path) = legacy_path {
+            state.protected_legacy.push(path);
+        }
+        state.assets = restored.assets;
+        state.preferences = restored.preferences;
+        Ok(Some(snapshot))
+    }).await
 }
 
 #[tauri::command]
-async fn save_project(app: AppHandle, fields: Fields) -> Result<Option<String>, String> {
+async fn save_project(app: AppHandle, preferences: Preferences) -> Result<Option<String>, String> {
     blocking(move || {
-        fields.validate()?;
+        let assets = session(&app)?.assets.clone();
         let Some(file) = app
             .dialog()
             .file()
@@ -108,17 +152,23 @@ async fn save_project(app: AppHandle, fields: Fields) -> Result<Option<String>, 
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
-        let bytes = document::serialize(fields, &current(&app)?)?;
+        check_destination(&path, &session(&app)?.protected_legacy)?;
+        let bytes = document::serialize(&assets, preferences)?;
         document::write_atomic(&path, &bytes)?;
+        session(&app)?.preferences = preferences;
         Ok(Some(path.display().to_string()))
     })
     .await
 }
 
 #[tauri::command]
-async fn export_project(app: AppHandle, fields: Fields) -> Result<Option<String>, String> {
+async fn export_project(
+    app: AppHandle,
+    preferences: Preferences,
+) -> Result<Option<String>, String> {
     blocking(move || {
-        fields.validate()?;
+        let assets = session(&app)?.assets.clone();
+        let complete = assets.complete()?;
         let Some(file) = app
             .dialog()
             .file()
@@ -128,21 +178,24 @@ async fn export_project(app: AppHandle, fields: Fields) -> Result<Option<String>
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
-        let bytes = export::export(&current(&app)?, &fields)?;
+        check_destination(&path, &session(&app)?.protected_legacy)?;
+        let bytes = export::export(complete.jpeg, complete.pdf, complete.html)?;
         document::write_atomic(&path, &bytes)?;
+        session(&app)?.preferences = preferences;
         Ok(Some(path.display().to_string()))
     })
     .await
 }
 
 fn main() {
-    let fixture = feasibility::fixture_jpeg().expect("Could not initialize synthetic fixture");
     tauri::Builder::default()
-        .manage(Editor(Mutex::new(fixture)))
+        .manage(Editor::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             initial,
             import_image,
+            import_pdf,
+            import_html,
             open_project,
             save_project,
             export_project

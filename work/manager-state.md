@@ -1,12 +1,13 @@
-# Manager state
+# PolyMe manager state
 
-- Active manager: `01a29516-5e19-7c71-b141-934162ba56ff`, GPT-6.1 Sol High, registered local PolyMe root.
-- MVP implementation and source review complete; final local checkpoint assigned to worker. Branch `codex/polyme-editable-mvp`; final commit identified by latest Git log and work/handoffs/M2.md.
-- Worker: `01a29516-f981-7a11-93f7-f9a188e858be`, GPT-6 Luna Max, sole application/integration owner. No further implementation assigned after checkpoint.
-- User resumed from pause and requires no computer use/UI automation/app/viewer launches. UI and viewer tests are manual and remain unverified.
-- Delivered behavior: validated JPEG import/replacement, orientation normalization, reduced preview, title/description fields, independent viewer preferences, self-contained .polyme save/open, atomic project/export writes and one same-byte export.
-- Verification: source reviewed by manager. Rust fmt, clippy -D warnings, 8 test executions across binaries (fixture repeated), TypeScript/Vite and Windows release Tauri build passed before pause. No source changes since. Exact commands/results in work/handoffs/M2.md; pause record retained.
-- Deliverable: `outputs/PolyMe.exe`, 10,088,448 bytes, independently compared to release binary by manager. SHA256 `EEC355AA291A90F72A1B19EFD8E9557BE48F66F25367B368464281C81AC5546F`.
-- Manual test instructions and limitations: README.md. JPEG 12 MB/12 MP/8192 per side; unsupported HTML comment sequences rejected; one-page raster PDF/font/layout limitations; no autosave. Save project before open/close.
-- Compatibility: no M2 UI/viewer validation. Prior M1 Chrome HTML observation applies only to original fixture. PDF/Photos not observed. No compatibility promise. Single-file goal retained.
-- Remaining user action: run outputs/PolyMe.exe, test import/replace/save/reopen and renamed exports in desired viewers with editor closed, then report observed results. Manager can coordinate fixes when requested. No pushes or worktrees authorized.
+Active manager `01a29516-5e19-7c71-b141-934162ba56ff` continues on GPT-6.3 Astra High with explicit user approval. Local PolyMe branch `codex/polyme-three-file-imports` from `97bda52`. No worktrees, pushes, viewer launches or UI automation. The user performs manual UI/viewer tests.
+
+M4 implementation and review are complete. M4U frontend, M4E exporter and M4B backend have completed their handoffs. M4B (01a29516-f981-7a11-93f7-f9a188e858be, Luna Max) owns the local Git checkpoint on this branch. See tasks.md for ownership. No further implementation assigned.
+
+The new mixer stores independent JPEG, PDF and static HTML sources in full or partial v2 projects. Existing v1 JPEG and preferences can be recovered without overwriting the original in that session. All three inputs are required for a single export.
+
+Manager checked combined sample SHA-256 `383F7027F0E4A5ED0AAB794BC5AA015AE08C3CD1D859E60DDBA4688AA42DCD72` through three CLI parsers. Pillow decoded the 320×180 JPEG with expected landmark colors. PDFium read both pages and extracted Alpine survey and River survey text. html5lib recovered both data segments and 70,123 bytes of supplied HTML with the expected heading, style and body. These checks do not establish GUI or browser rendering.
+
+Final Rust formatting, Clippy with warnings denied, 11 Rust test executions, TypeScript/Vite and Windows release build passed. The integration worker resolved the earlier Clippy warning. The manager verified that outputs/PolyMe.exe and the release binary both hash to `46E570842F219A5E4D3BDE1C76400E41F4D3309F0262ADCE3B148D9FC6463ECF` (SHA-256). See work/handoffs/M4B.md.
+
+Next step is user testing using README.md. No pending worker replies after the checkpoint. PDF export disables web links. HTML input is static, self-contained UTF-8. The wrapper displays it in a sandbox. See README.md for limits and v1 recovery details.

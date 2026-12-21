@@ -2,6 +2,18 @@
 
 ## Goal and scope
 
+### M4 approved change — independent source files
+
+The user requested independent JPEG, PDF and HTML uploads combined into one export. This supersedes the title/description generator for new projects. The same manager continues on Astra High with Luna Max implementation workers. The user will test the UI and viewers manually. No desktop automation or viewer launches.
+
+- Provide three independent choose/replace actions, file names, JPEG preview and explicit readiness. Start empty. Each valid replacement changes only that slot. On cancellation or invalid input preserve existing content.
+- Save and reopen the three assets and viewer preferences inside a versioned .polyme project without relying on original paths. Support partial saves. Preserve a recovery path for v1 projects.
+- Require all three inputs for the single export. Renaming it should show the selected photo, supplied PDF pages and supplied offline HTML respectively. Preserve actual multipage PDF content and text where present. Do not recreate imported documents from a title and description.
+- Treat imports as data. Keep uploaded markup out of privileged editor DOM, validate sizes and formats, isolate the offline HTML, and give explicit errors for unsupported inputs. Keep atomic writes.
+- Verify with non-UI checks of actual combined bytes, multipage PDF content, HTML and JPEG recovery, project round trips, independent replacement and errors. Run Rust fmt, Clippy, tests, frontend and Windows release build. Deliver outputs/PolyMe.exe and update the manual checklist. Viewer interoperability remains unverified.
+
+### Earlier scope
+
 ### Approved scope update
 
 The user has now directed implementation to prioritize the editable MVP and stop computer-use testing. Proceed with import, replacement, fields, project persistence, independent viewer selections, and single-file export without waiting for automated viewer validation. The user will manually test viewer interoperability. Preserve the single-file goal and label unobserved compatibility as unverified. Deliver a Windows build and concise manual test instructions. This supersedes the M1 viewer gate and automated M3 checks below; it does not establish a PDF or Photos pass.

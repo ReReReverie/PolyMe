@@ -1,5 +1,9 @@
 # Decisions
 
+- M4 integration. Project files retain the PDF and HTML sources plus a normalized JPEG. The export rewrites PDF references, retains page text and disables web link actions. Static self-contained HTML runs inside a sandbox with external resources restricted. These choices maintain offline behavior. UI and viewer support remain manual checks.
+
+- M4. The user explicitly approved Astra High for the existing manager and Luna Max for implementation. They requested independent JPG, PDF and HTML imports. Replace the generated views in new projects with file sources. Preserve one export, offline use, separate viewer preferences and manual UI testing.
+
 - Implement the approved Rust/Tauri 2/TypeScript direction in milestone order. Prove the exact same-byte viewer combination before the broader editor workflow.
 - Use one Luna Max worker initially because the small GUI, exporter, and fixture share integration dependencies. Manager coordinates only.
 - Report observed viewer compatibility only; separate exports cannot replace the primary deliverable without user direction.
