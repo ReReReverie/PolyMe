@@ -1,5 +1,7 @@
 # Decisions
 
+- Git workflow. Verify and commit each major cohesive change locally with a short, simple title. Push only when the user explicitly requests it. The current request authorizes the initial GitHub push of the completed mixer and these workflow notes. It does not authorize future pushes.
+
 - M4 integration. Project files retain the PDF and HTML sources plus a normalized JPEG. The export rewrites PDF references, retains page text and disables web link actions. Static self-contained HTML runs inside a sandbox with external resources restricted. These choices maintain offline behavior. UI and viewer support remain manual checks.
 
 - M4. The user explicitly approved Astra High for the existing manager and Luna Max for implementation. They requested independent JPG, PDF and HTML imports. Replace the generated views in new projects with file sources. Preserve one export, offline use, separate viewer preferences and manual UI testing.

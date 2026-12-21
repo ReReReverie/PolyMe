@@ -1,6 +1,8 @@
 # PolyMe manager state
 
-Active manager `01a29516-5e19-7c71-b141-934162ba56ff` continues on GPT-6.3 Astra High with explicit user approval. Local PolyMe branch `codex/polyme-three-file-imports` from `97bda52`. No worktrees, pushes, viewer launches or UI automation. The user performs manual UI/viewer tests.
+Active manager `01a29516-5e19-7c71-b141-934162ba56ff` continues on GPT-6.3 Astra High with explicit user approval. The mixer is committed at `a82de33` on `codex/polyme-three-file-imports`. No worktrees, viewer launches or UI automation. The user performs manual UI/viewer tests.
+
+The user requested the initial push to GitHub. The repository had no remote branches, so the target is `origin/main`. For subsequent major changes, verify and commit locally using short, simple titles. Wait for an explicit push request each time.
 
 M4 implementation and review are complete. M4U frontend, M4E exporter and M4B backend have completed their handoffs. M4B (01a29516-f981-7a11-93f7-f9a188e858be, Luna Max) owns the local Git checkpoint on this branch. See tasks.md for ownership. No further implementation assigned.
 
