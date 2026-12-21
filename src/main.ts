@@ -340,7 +340,7 @@ rebuildSubmit.addEventListener("click", () => {
       if (path) {
         rebuildPending = false;
         rebuildDialog.close();
-        message(`File rebuilt at ${path}`);
+        message(action === "copy" ? `Copy exported to ${path}` : `File renamed to ${path}`);
       } else {
         rebuildPending = false;
         updateRebuild();

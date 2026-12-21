@@ -43,7 +43,7 @@
       <nav class="project-actions" aria-label="Workspace actions">
         <button id="open" type="button" disabled>Open project</button>
         <button id="save" type="button" disabled>Save project</button>
-        <button id="rebuild" type="button" disabled>Rebuild file…</button>
+        <button id="rebuild" type="button" disabled>Export as…</button>
       </nav>
     </header>
     <fieldset id="editor" disabled>
@@ -150,8 +150,8 @@
   </main>
   <dialog id="rebuild-dialog" aria-labelledby="rebuild-heading" aria-describedby="rebuild-help">
     <div class="dialog-content">
-      <h2 id="rebuild-heading">Rebuild file</h2>
-      <p id="rebuild-help" class="dialog-help">Change the extension of an existing PolyMe export. The file’s bytes stay unchanged. This cannot repair a damaged file.</p>
+      <h2 id="rebuild-heading">Export as</h2>
+      <p id="rebuild-help" class="dialog-help">Choose PDF, JPG, or HTML for an existing PolyMe file. Only the extension changes. All three views stay in the file.</p>
       <div class="rebuild-source">
         <span class="field-caption">Selected file</span>
         <strong id="rebuild-name"></strong>

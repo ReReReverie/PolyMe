@@ -78,25 +78,25 @@ fn validate(bytes: &[u8]) -> Result<(), String> {
             .any(|w| w == b"</html><!--")
         || !bytes.ends_with(b"%%EOF\n") && !bytes.ends_with(b"%%EOF")
     {
-        return Err("This is not a recognizable intact PolyMe export. Text-editor changes cannot be repaired.".into());
+        return Err("Choose an intact PolyMe export containing JPG, PDF and HTML views.".into());
     }
     let marker = b"startxref\n";
     let index = bytes
         .windows(marker.len())
         .rposition(|w| w == marker)
-        .ok_or("The embedded PDF is damaged.")?
+        .ok_or("Choose an intact PolyMe export with a valid embedded PDF.")?
         + marker.len();
     let offset: usize = std::str::from_utf8(&bytes[index..])
         .ok()
         .and_then(|s| s.lines().next())
         .and_then(|s| s.parse().ok())
-        .ok_or("The embedded PDF is damaged.")?;
+        .ok_or("Choose an intact PolyMe export with a valid embedded PDF.")?;
     if offset
         .checked_add(6)
         .and_then(|n| bytes.get(n..))
         .is_none_or(|tail| !tail.starts_with(b"xref\n"))
     {
-        return Err("The embedded PDF is damaged.".into());
+        return Err("Choose an intact PolyMe export with a valid embedded PDF.".into());
     }
     Ok(())
 }
@@ -221,11 +221,12 @@ pub async fn pick_rebuild_source(app: AppHandle) -> Result<Option<SourceInfo>, S
         *app.state::<Rebuilder>()
             .0
             .lock()
-            .map_err(|_| "Rebuilder state unavailable.")? = Some(Selected {
-            path,
-            fingerprint: fingerprint(&bytes),
-            format,
-        });
+            .map_err(|_| "Export as is unavailable. Restart PolyMe and try again.")? =
+            Some(Selected {
+                path,
+                fingerprint: fingerprint(&bytes),
+                format,
+            });
         Ok(Some(info))
     })
     .await
@@ -242,7 +243,7 @@ pub async fn rebuild_file(
             .state::<Rebuilder>()
             .0
             .lock()
-            .map_err(|_| "Rebuilder state unavailable.")?
+            .map_err(|_| "Export as is unavailable. Restart PolyMe and try again.")?
             .clone()
             .ok_or("Choose a PolyMe export first.")?;
         let result = match action {

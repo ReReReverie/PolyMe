@@ -28,9 +28,9 @@ Preserve quality is the default export mode. Optimize tries JPEG quality 78 with
 
 Choose JPEG (.jpg), PDF (.pdf), or HTML (.html) under Export format. Save As suggests an editable name with that extension. The export contains all three views regardless of the chosen extension. Project saves remain separate `.polyme` files.
 
-Use Rebuild file to change the extension of an existing PolyMe export. Create a copy leaves the original untouched. Replace original asks for confirmation and renames the file in the same folder. Existing destinations are never overwritten. Rebuilding preserves the file bytes and leaves the open project unchanged.
+Use Export as to choose PDF, JPG or HTML for an existing PolyMe export. Only the extension changes. All three views stay in the file. Create a copy leaves the original untouched. Replace original asks for confirmation and renames the file in the same folder. Existing destinations are never overwritten. The open project remains unchanged.
 
-Rebuild accepts intact PolyMe JPG, PDF and HTML exports up to 256 MiB. Links, ordinary files and files damaged by text editors are unsupported. Rebuild cannot repair damaged exports. Choose a different format for Replace original, and choose a new destination for a copy.
+Export as accepts intact PolyMe JPG, PDF and HTML exports up to 256 MiB. Links and ordinary files are unsupported. If a file is rejected, select an intact PolyMe export. Choose a different format for Replace original, and choose a new destination for a copy.
 
 To test, select a synthetic PolyMe export, create a copy in another format, and compare SHA-256 hashes with `Get-FileHash`. Repeat with Replace original on a disposable copy. Check cancellation and an existing destination, then confirm the original bytes remain available.
 

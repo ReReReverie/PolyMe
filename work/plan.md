@@ -2,6 +2,10 @@
 
 ## Goal and scope
 
+### M11 — Export as
+
+Use Export as for the existing combined file workflow. Clarify the PDF, JPG and HTML choices and that all three views stay in the file. Remove repair language from the workflow. Preserve copying, renaming, validation and file contents.
+
 ### M10 — Rebuilder copy names
 
 When the format changes, keep the source basename in both the preview and Save As. For example, report.pdf becomes report.jpg. Keep the existing -copy suffix for same-format copies, leave replacement unchanged and retain protection against overwrites.

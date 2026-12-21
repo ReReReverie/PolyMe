@@ -2,6 +2,7 @@
 
 | Task | Luna Max chat | Ownership | Status and evidence | Dependencies |
 |---|---|---|---|---|
+| M11 | 01a29516-f981-7a11-93f7-f9a188e858be | index.html, src/main.ts, src-tauri/src/rebuild.rs messages, README.md, release, checkpoint | Complete. Export as wording, four tests and release verified, work/handoffs/M11.md | 711fbbe |
 | M10 | 01a29516-f981-7a11-93f7-f9a188e858be | src/main.ts, src-tauri/src/rebuild.rs, release, local checkpoint | Complete. Naming, no-overwrite checks and Windows build passed. work/handoffs/M10.md | f4bec67 |
 | M9B | 01a29516-f981-7a11-93f7-f9a188e858be | Rust rebuild commands, shared validation, tests, Cargo files, README, release, local commit | Complete. Windows file tests and release passed. Manager verified executable hashes. work/handoffs/M9B.md | M9U integrated, local checkpoint only |
 | M9U | 01a296ec-5ba7-7dd3-8a0e-09e29e7ef5c6 | index.html, src/main.ts, src/style.css | Complete. Frontend build and mocked checks passed. work/handoffs/M9U.md | Released for integration |
