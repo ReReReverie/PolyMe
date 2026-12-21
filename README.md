@@ -2,6 +2,8 @@
 
 PolyMe is an offline Windows editor for combining an independent JPEG, PDF and HTML document into one file. Rename the export to view each representation. Viewer compatibility remains unverified until tested.
 
+PolyMe was inspired by Bryl Lim’s [one-file](https://github.com/bryllim/one-file) project.
+
 ## Run
 
 Use `outputs/PolyMe.exe`. Windows requires Microsoft Edge WebView2 Runtime.
