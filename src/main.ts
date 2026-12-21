@@ -279,7 +279,7 @@ function updateRebuild(): void {
   const extensions: Record<Source, string> = { jpeg: ".jpg", pdf: ".pdf", html: ".html" };
   const stem = rebuildSource?.name.replace(/\.[^.]*$/, "") ?? "";
   element<HTMLElement>("#rebuild-name-label").textContent = action === "copy" ? "Suggested name" : "New name";
-  element<HTMLElement>("#rebuild-new-name").textContent = stem + (action === "copy" ? "-copy" : "") + extensions[format];
+  element<HTMLElement>("#rebuild-new-name").textContent = stem + (action === "copy" && sameFormat ? "-copy" : "") + extensions[format];
   rebuildFields.disabled = rebuildPending;
   rebuildCancel.disabled = rebuildPending;
   rebuildSubmit.disabled = rebuildPending || !rebuildSource || (action === "replace" && sameFormat);

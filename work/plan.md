@@ -2,6 +2,10 @@
 
 ## Goal and scope
 
+### M10 — Rebuilder copy names
+
+When the format changes, keep the source basename in both the preview and Save As. For example, report.pdf becomes report.jpg. Keep the existing -copy suffix for same-format copies, leave replacement unchanged and retain protection against overwrites.
+
 ### M9 requested change — copy or replace
 
 The user requested both options following the Rebuilder discussion. Apply them to an existing combined export. No changes to the three source imports, editable project, normal export or estimate.

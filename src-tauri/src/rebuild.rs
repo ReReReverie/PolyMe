@@ -128,6 +128,16 @@ fn target_path(source: &Selected, format: Format) -> Result<PathBuf, String> {
     Ok(source.path.with_extension(format.extension()))
 }
 
+fn copy_name(source: &Selected, format: Format) -> Result<String, String> {
+    let stem = source
+        .path
+        .file_stem()
+        .ok_or("Invalid source filename.")?
+        .to_string_lossy();
+    let suffix = if source.format == format { "-copy" } else { "" };
+    Ok(format!("{stem}{suffix}.{}", format.extension()))
+}
+
 fn copy_to(source: &Selected, path: &Path, format: Format) -> Result<(), String> {
     format.validate_path(path)?;
     let bytes = recheck(source)?;
@@ -237,16 +247,12 @@ pub async fn rebuild_file(
             .ok_or("Choose a PolyMe export first.")?;
         let result = match action {
             Action::Copy => {
-                let stem = source
-                    .path
-                    .file_stem()
-                    .ok_or("Invalid source filename.")?
-                    .to_string_lossy();
+                let name = copy_name(&source, format)?;
                 let Some(file) = app
                     .dialog()
                     .file()
                     .add_filter("Export", &[format.extension()])
-                    .set_file_name(format!("{stem}-copy.{}", format.extension()))
+                    .set_file_name(name)
                     .blocking_save_file()
                 else {
                     return Ok(None);
@@ -315,6 +321,26 @@ mod tests {
             fingerprint: fingerprint(bytes),
             format,
         }
+    }
+
+    #[test]
+    fn copy_names_preserve_stems_when_changing_format() {
+        let source = Selected {
+            path: PathBuf::from("report.v2.pdf"),
+            fingerprint: [0; 32],
+            format: Format::Pdf,
+        };
+        assert_eq!(copy_name(&source, Format::Jpeg).unwrap(), "report.v2.jpg");
+        assert_eq!(copy_name(&source, Format::Html).unwrap(), "report.v2.html");
+        assert_eq!(
+            copy_name(&source, Format::Pdf).unwrap(),
+            "report.v2-copy.pdf"
+        );
+        assert_eq!(
+            target_path(&source, Format::Jpeg).unwrap(),
+            PathBuf::from("report.v2.jpg")
+        );
+        assert!(target_path(&source, Format::Pdf).is_err());
     }
 
     #[test]
