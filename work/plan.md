@@ -2,6 +2,14 @@
 
 ## Goal and scope
 
+### M6 approved change — desktop interface
+
+Apply the user's pasted Apple Human Interface Guidelines overview to the Windows editor. Adapt the guidance on hierarchy, layout, restrained color, depth, typography and accessibility to the existing file workflow.
+
+- Keep the native window and dialogs, present project actions in a toolbar, and make the three source files, quality choice, measured size and primary export action easy to scan. Preserve image preview, independent replacement, project persistence, viewer preferences, privacy notes, failure and cancellation handling.
+- Use system typography, light and dark appearances, visible focus, keyboard-accessible controls, text labels and readable contrast. Adapt to narrow windows, zoom and long filenames. Keep all assets local and do not change file formats or export logic.
+- Verify the frontend and Windows release with CLI checks only. Manual UI and viewer testing remains with the user. Commit locally on a new branch without pushing.
+
 ### M5 approved change — export options and size preview
 
 The user accepted Preserve quality (default), Optimize and Custom. Show each source size and the estimated combined file size before export. There is no required output-size target. Existing input safety limits still apply.

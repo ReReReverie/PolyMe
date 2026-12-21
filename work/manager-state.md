@@ -1,9 +1,9 @@
 # PolyMe manager state
 
-Active manager `01a29516-5e19-7c71-b141-934162ba56ff` on user-approved Astra High. M5 starts at cf4a278 after the authorized initial GitHub push. The user requires short local commits for major changes, with pushes only on explicit request. No worktrees or UI/viewer launches.
+Active manager `01a29516-5e19-7c71-b141-934162ba56ff` on user-approved Astra High. M6 starts from dd2cc3b, pushed to origin/main on explicit request. The user requires short local commits for major changes, with pushes only on explicit request. No worktrees or UI/viewer launches.
 
-M5 adds three export modes and a live estimated size before writing. The user chooses settings with no enforced output target. Input validation limits still apply. The previous M4 build and verification are documented in work/handoffs/M4B.md.
+M6 adapts the user's supplied Apple Human Interface Guidelines overview to the Windows editor. M6U owns the frontend, window sizing, integration and local checkpoint on codex/desktop-ui. See work/tasks.md for assignment and work/plan.md for acceptance criteria.
 
-M5U and M5E finished and released files to the M5B Luna Max integration worker on codex/export-options. See work/tasks.md for IDs and ownership. The frontend mock checks and six focused exporter tests passed. Manager CLI checks used Pillow, PDFium and html5lib to decode the JPEG, read two pages of matching PDF text and recover the exact 59 HTML bytes from each test file. Preserve produced 1,087,672 bytes, Optimize 411,055 and Custom 43,736 with a 100 px edge and quality 60. These are synthetic examples, not size targets.
+M6U completed the toolbar, file rows and adaptive export settings. Mock state checks, frontend build and Windows release passed. Manager checked HTML and CSS parsing, labels, ID references, local resources, JPEG placeholder handling and color contrast. The dark primary button contrast improved from 4.19 to 5.32 against white. Verified the release and outputs/PolyMe.exe match the SHA-256 in work/handoffs/M6U.md. No outstanding implementation work or push authorization. Manual visual and viewer validation stays with the user.
 
-M5 integration is complete. Formatting, Clippy, 17 Rust test executions, TypeScript/Vite and the Windows release build passed. The manager verified the release and outputs/PolyMe.exe hashes against work/handoffs/M5B.md. M5B owns the local checkpoint on codex/export-options. No push authorized. No remaining implementation assignments or pending approvals. The user will test the native UI and viewer behavior manually.
+M5 handoffs document the previous size estimates, automated checks and release. Preserve the same export behavior, including the metadata guidance.

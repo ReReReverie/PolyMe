@@ -1,5 +1,7 @@
 # Decisions
 
+- M6 applies the supplied HIG overview to the existing Windows app. Retain native Windows chrome, dialogs, conventions and system fonts. Use an adaptive editor, restrained surfaces and accessible controls. Keep manual UI testing with the user.
+
 - Git workflow. Verify and commit each major cohesive change locally with a short, simple title. Push only when the user explicitly requests it. The current request authorizes the initial GitHub push of the completed mixer and these workflow notes. It does not authorize future pushes.
 
 - M4 integration. Project files retain the PDF and HTML sources plus a normalized JPEG. The export rewrites PDF references, retains page text and disables web link actions. Static self-contained HTML runs inside a sandbox with external resources restricted. These choices maintain offline behavior. UI and viewer support remain manual checks.

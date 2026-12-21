@@ -37,7 +37,7 @@ interface Snapshot {
   notice?: string | null;
 }
 
-function element<T extends HTMLElement>(selector: string): T {
+function element<T extends Element>(selector: string): T {
   const result = document.querySelector<T>(selector);
   if (!result) throw new Error(`Missing element: ${selector}`);
   return result;
@@ -48,12 +48,12 @@ const open = element<HTMLButtonElement>("#open");
 const exportButton = element<HTMLButtonElement>("#export");
 const retry = element<HTMLButtonElement>("#retry");
 const preview = element<HTMLImageElement>("#preview");
-const placeholder = element<HTMLElement>("#placeholder");
+const placeholder = element<SVGElement>("#placeholder");
 const pdfViewer = element<HTMLSelectElement>("#pdf");
 const htmlViewer = element<HTMLSelectElement>("#html");
 const status = element<HTMLElement>("#status");
 const readiness = element<HTMLElement>("#readiness");
-const mode = element<HTMLSelectElement>("#mode");
+const modeInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="mode"]'));
 const quality = element<HTMLInputElement>("#quality");
 const maxEdge = element<HTMLInputElement>("#max-edge");
 const compressPdf = element<HTMLInputElement>("#compress-pdf");
@@ -72,6 +72,10 @@ let estimating = false;
 let estimateTimer: ReturnType<typeof setTimeout> | undefined;
 let lastCustom = { quality: 85, max_edge: 0, compress_pdf: true };
 
+function selectedMode(): Mode {
+  return (modeInputs.find((input) => input.checked)?.value ?? "preserve") as Mode;
+}
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const units = ["KiB", "MiB", "GiB"];
@@ -85,7 +89,9 @@ function formatSize(bytes: number): string {
 }
 
 function settings(): ExportSettings | null {
-  if (mode.value === "custom") {
+  if (selectedMode() === "custom") {
+    quality.setAttribute("aria-invalid", String(!quality.validity.valid || quality.value === ""));
+    maxEdge.setAttribute("aria-invalid", String(!maxEdge.validity.valid || maxEdge.value === ""));
     if (!quality.validity.valid || !maxEdge.validity.valid ||
         quality.value === "" || maxEdge.value === "") return null;
     lastCustom = {
@@ -94,16 +100,16 @@ function settings(): ExportSettings | null {
       compress_pdf: compressPdf.checked,
     };
   }
-  return { mode: mode.value as Mode, ...lastCustom };
+  return { mode: selectedMode(), ...lastCustom };
 }
 
 function showMode(): void {
-  customSettings.hidden = mode.value !== "custom";
+  customSettings.hidden = selectedMode() !== "custom";
   modeHint.textContent = {
     preserve: "Keep original JPEG quality and metadata, which may include location.",
     optimize: "Use quality 78 and up to 1600 px when smaller. The original may retain location metadata.",
     custom: "Set JPEG quality, image dimensions and PDF compression.",
-  }[mode.value] ?? "";
+  }[selectedMode()] ?? "";
 }
 
 function completeSources(): boolean {
@@ -126,7 +132,7 @@ function updateControls(): void {
   editor.disabled = busy || current === null;
   open.disabled = busy || current === null;
   exportButton.disabled = busy || count !== sources.length || estimatedRevision !== revision;
-  element<HTMLButtonElement>("#save").disabled = busy || settings() === null;
+  element<HTMLButtonElement>("#save").disabled = busy || current === null || settings() === null;
   retry.disabled = busy;
   editor.setAttribute("aria-busy", String(busy));
 }
@@ -137,9 +143,12 @@ function display(snapshot: Snapshot, applyPreferences: boolean): void {
     const name = snapshot[source];
     element<HTMLElement>(`#${source}-name`).textContent = name ?? "No file selected";
     const bytes = snapshot.sizes[source];
-    element<HTMLElement>(`#${source}-size`).textContent = bytes == null ? "—" : formatSize(bytes);
+    const size = element<HTMLElement>(`#${source}-size`);
+    size.textContent = bytes == null ? "" : formatSize(bytes);
+    size.hidden = bytes == null;
     const state = element<HTMLElement>(`#${source}-state`);
-    state.textContent = name ? "Selected" : "Empty";
+    state.textContent = "Selected";
+    state.hidden = name === null;
     state.classList.toggle("selected", name !== null);
     element<HTMLButtonElement>(`#choose-${source}`).textContent =
       `${name ? "Replace" : "Choose"} ${source.toUpperCase()}`;
@@ -150,12 +159,12 @@ function display(snapshot: Snapshot, applyPreferences: boolean): void {
     preview.removeAttribute("src");
   }
   preview.hidden = !snapshot.preview;
-  placeholder.hidden = !!snapshot.preview;
+  placeholder.toggleAttribute("hidden", !!snapshot.preview);
   if (applyPreferences) {
     pdfViewer.value = snapshot.preferences.pdf_viewer;
     htmlViewer.value = snapshot.preferences.html_viewer;
     const saved = snapshot.preferences.settings;
-    mode.value = saved.mode;
+    for (const input of modeInputs) input.checked = input.value === saved.mode;
     lastCustom = { quality: saved.quality, max_edge: saved.max_edge, compress_pdf: saved.compress_pdf };
     quality.value = String(saved.quality);
     maxEdge.value = String(saved.max_edge);
@@ -175,11 +184,11 @@ function invalidateEstimate(): void {
   breakdown.hidden = true;
   retryEstimate.hidden = true;
   estimateStatus.classList.remove("error");
-  if (!completeSources()) {
-    estimateStatus.textContent = "Select all three files to estimate.";
-  } else if (settings() === null) {
+  if (settings() === null) {
     estimateStatus.textContent = "Enter valid whole numbers for quality and dimensions.";
     estimateStatus.classList.add("error");
+  } else if (!completeSources()) {
+    estimateStatus.textContent = "Select all three files to estimate.";
   } else {
     estimateStatus.textContent = "Estimate pending…";
     scheduleEstimate();
@@ -299,10 +308,12 @@ for (const [selector, command, label] of [
 }
 
 retry.addEventListener("click", initialize);
-mode.addEventListener("change", () => {
-  showMode();
-  invalidateEstimate();
-});
+for (const input of modeInputs) {
+  input.addEventListener("change", () => {
+    showMode();
+    invalidateEstimate();
+  });
+}
 for (const input of [quality, maxEdge, compressPdf]) {
   input.addEventListener("input", () => invalidateEstimate());
 }

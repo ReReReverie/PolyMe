@@ -6,110 +6,138 @@
   <title>PolyMe</title>
 </head>
 <body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 40 40">
+      <path d="M5 13 21 5l15 8-16 9Z" fill="#87b6ff"/>
+      <path d="m5 19 15 8 16-9v5l-16 9-15-8Z" fill="#377be2"/>
+      <path d="m5 27 15 8 16-9v5l-16 9-15-8Z" fill="#2258ad"/>
+    </symbol>
+    <symbol id="photo-art" viewBox="0 0 48 56">
+      <rect x="5" y="7" width="38" height="42" rx="5" fill="#dcecff" stroke="#6b9bd1"/>
+      <rect x="9" y="11" width="30" height="29" rx="2" fill="#9dcdf4"/>
+      <circle cx="30" cy="18" r="4" fill="#fff3b4"/>
+      <path d="m9 34 9-12 10 12 5-7 6 8v5H9Z" fill="#397f81"/>
+      <path d="m9 37 12-8 10 11H9Z" fill="#5da98c"/>
+      <path d="M14 45h20" stroke="#6b9bd1" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="pdf-art" viewBox="0 0 48 56">
+      <path d="M11 4h18l10 10v34a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" fill="#fff0ed" stroke="#d47a70"/>
+      <path d="M29 4v10h10" fill="#f6c2ba" stroke="#d47a70"/>
+      <path d="M14 22h17m-17 5h12" stroke="#d47a70" stroke-width="2" stroke-linecap="round"/>
+      <rect x="10" y="32" width="27" height="13" rx="3" fill="#b7473d"/>
+      <text x="23.5" y="41.5" text-anchor="middle" fill="white" font-size="8" font-weight="700" font-family="Segoe UI, sans-serif">PDF</text>
+    </symbol>
+    <symbol id="html-art" viewBox="0 0 48 56">
+      <path d="M11 4h18l10 10v34a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" fill="#eee7ff" stroke="#9578c4"/>
+      <path d="M29 4v10h10" fill="#d5c3f6" stroke="#9578c4"/>
+      <rect x="11" y="20" width="24" height="20" rx="3" fill="#7352a6"/>
+      <path d="m19 26-4 4 4 4m8-8 4 4-4 4m-3-10-3 12" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
   <main>
-    <header class="masthead">
-      <div>
-        <div class="eyebrow">POLYME <span aria-hidden="true">/</span> OFFLINE WORKSPACE</div>
-        <h1>File mixer</h1>
+    <header class="toolbar">
+      <div class="brand">
+        <svg class="mark" aria-hidden="true"><use href="#mark"/></svg>
+        <div><h1>PolyMe</h1><p>Offline file mixer</p></div>
       </div>
-      <button id="open" type="button" disabled>Open project</button>
+      <nav class="project-actions" aria-label="Project actions">
+        <button id="open" type="button" disabled>Open project</button>
+        <button id="save" type="button" disabled>Save project</button>
+      </nav>
     </header>
     <fieldset id="editor" disabled>
-      <section aria-labelledby="sources-heading">
-        <div class="section-heading">
-          <h2 id="sources-heading">Source files</h2>
-          <span id="readiness" class="badge">0 of 3 selected</span>
-        </div>
-        <div class="sources">
-          <article class="source">
-            <div class="source-heading"><h3>JPEG</h3><span id="jpeg-state" class="state">Empty</span></div>
-            <div class="preview-box">
-              <span id="placeholder">Image preview</span>
-              <img id="preview" alt="Selected JPEG preview" hidden />
-            </div>
-            <p id="jpeg-name" class="filename">No file selected</p>
-            <p id="jpeg-size" class="file-size">—</p>
-            <button id="choose-jpeg" type="button">Choose JPEG</button>
-          </article>
-          <article class="source">
-            <div class="source-heading"><h3>PDF</h3><span id="pdf-state" class="state">Empty</span></div>
-            <p id="pdf-name" class="filename">No file selected</p>
-            <p id="pdf-size" class="file-size">—</p>
-            <button id="choose-pdf" type="button">Choose PDF</button>
-          </article>
-          <article class="source">
-            <div class="source-heading"><h3>HTML</h3><span id="html-state" class="state">Empty</span></div>
-            <p id="html-name" class="filename">No file selected</p>
-            <p id="html-size" class="file-size">—</p>
-            <button id="choose-html" type="button">Choose HTML</button>
-          </article>
-        </div>
-      </section>
-      <section class="preferences" aria-labelledby="settings-heading">
-        <h2 id="settings-heading">Export settings</h2>
-        <label for="mode" class="mode-label">Quality mode
-          <select id="mode">
-            <option value="preserve">Preserve quality</option>
-            <option value="optimize">Optimize</option>
-            <option value="custom">Custom</option>
-          </select>
-        </label>
-        <p id="mode-hint" class="hint"></p>
-        <div id="custom-settings" hidden>
-          <div class="columns">
-            <label for="quality">JPEG quality (1–100)
-              <input id="quality" type="number" min="1" max="100" step="1" value="85" required />
-            </label>
-            <label for="max-edge">Maximum long edge (px)
-              <input id="max-edge" type="number" min="0" max="8192" step="1" value="0" required />
-            </label>
+      <div class="workspace">
+        <section class="source-pane" aria-labelledby="sources-heading">
+          <div class="section-heading">
+            <h2 id="sources-heading">Source files</h2>
+            <span id="readiness" class="muted">0 of 3 selected</span>
           </div>
-          <label class="check"><input id="compress-pdf" type="checkbox" checked /> Lossless PDF compression</label>
-          <p class="hint">Use 0 for the original dimensions. Images are never enlarged.</p>
-        </div>
-      </section>
-      <details class="preferences viewers">
-        <summary>Viewer preferences</summary>
-        <div class="columns">
-          <label for="pdf">PDF viewer
-            <select id="pdf">
-              <option value="chrome">Chrome</option>
-              <option value="firefox">Firefox</option>
-              <option value="edge">Edge</option>
-              <option value="acrobat">Adobe Acrobat</option>
-            </select>
-          </label>
-          <label for="html">HTML viewer
-            <select id="html">
-              <option value="chrome">Chrome</option>
-              <option value="firefox">Firefox</option>
-              <option value="edge">Edge</option>
-            </select>
-          </label>
-        </div>
-        <p class="hint">Preferences are saved with the project. Viewer compatibility requires manual testing.</p>
-      </details>
-      <section class="estimate" aria-labelledby="estimate-heading">
-        <div class="section-heading">
-          <h2 id="estimate-heading">Estimated export size</h2>
-          <strong id="estimate-total">—</strong>
-        </div>
-        <p id="estimate-status" class="hint" role="status" aria-live="polite">Select all three files to estimate.</p>
-        <div id="breakdown" class="breakdown" hidden>
-          <span>JPEG <b id="estimate-jpeg"></b></span>
-          <span>PDF <b id="estimate-pdf"></b></span>
-          <span>HTML <b id="estimate-html"></b></span>
-          <span>Overhead <b id="estimate-overhead"></b></span>
-        </div>
-        <button id="retry-estimate" type="button" hidden>Retry estimate</button>
-      </section>
-      <footer>
-        <button id="save" type="button">Save project</button>
-        <button id="export" class="primary" type="button" disabled>Export file</button>
-      </footer>
+          <div class="source-list">
+            <article class="source">
+              <div class="art">
+                <svg id="placeholder" aria-hidden="true"><use href="#photo-art"/></svg>
+                <img id="preview" alt="Selected JPEG preview" hidden />
+              </div>
+              <div class="file-info"><h3>JPEG image <span id="jpeg-state" class="state" hidden>Selected</span></h3>
+                <p id="jpeg-name" class="filename">No file selected</p><p id="jpeg-size" class="file-size" hidden></p>
+              </div>
+              <button id="choose-jpeg" type="button">Choose JPEG</button>
+            </article>
+            <article class="source">
+              <div class="art"><svg aria-hidden="true"><use href="#pdf-art"/></svg></div>
+              <div class="file-info"><h3>PDF document <span id="pdf-state" class="state" hidden>Selected</span></h3>
+                <p id="pdf-name" class="filename">No file selected</p><p id="pdf-size" class="file-size" hidden></p>
+              </div>
+              <button id="choose-pdf" type="button">Choose PDF</button>
+            </article>
+            <article class="source">
+              <div class="art"><svg aria-hidden="true"><use href="#html-art"/></svg></div>
+              <div class="file-info"><h3>HTML page <span id="html-state" class="state" hidden>Selected</span></h3>
+                <p id="html-name" class="filename">No file selected</p><p id="html-size" class="file-size" hidden></p>
+              </div>
+              <button id="choose-html" type="button">Choose HTML</button>
+            </article>
+          </div>
+          <p class="privacy">Combine a JPEG, a PDF and an HTML page into one file. All processing stays on this device.</p>
+        </section>
+        <aside class="inspector" aria-labelledby="settings-heading">
+          <h2 id="settings-heading">Export settings</h2>
+          <fieldset class="mode-field">
+            <legend>Quality mode</legend>
+            <div class="segments">
+              <label><input type="radio" name="mode" value="preserve" checked /> <span>Preserve quality</span></label>
+              <label><input type="radio" name="mode" value="optimize" /> <span>Optimize</span></label>
+              <label><input type="radio" name="mode" value="custom" /> <span>Custom</span></label>
+            </div>
+          </fieldset>
+          <p id="mode-hint" class="hint"></p>
+          <div id="custom-settings" hidden>
+            <div class="columns">
+              <label for="quality">JPEG quality
+                <input id="quality" type="number" min="1" max="100" step="1" value="85" aria-describedby="custom-help" required />
+              </label>
+              <label for="max-edge">Long edge (0–8192 px)
+                <input id="max-edge" type="number" min="0" max="8192" step="1" value="0" aria-describedby="custom-help" required />
+              </label>
+            </div>
+            <label class="check"><input id="compress-pdf" type="checkbox" checked /> Lossless PDF compression</label>
+            <p id="custom-help" class="hint">Quality 1–100. Use 0 for the original dimensions.</p>
+          </div>
+          <details class="viewers">
+            <summary>Viewer preferences</summary>
+            <div class="columns">
+              <label for="pdf">PDF viewer
+                <select id="pdf">
+                  <option value="chrome">Chrome</option><option value="firefox">Firefox</option>
+                  <option value="edge">Edge</option><option value="acrobat">Adobe Acrobat</option>
+                </select>
+              </label>
+              <label for="html">HTML viewer
+                <select id="html">
+                  <option value="chrome">Chrome</option><option value="firefox">Firefox</option><option value="edge">Edge</option>
+                </select>
+              </label>
+            </div>
+            <p class="hint">Viewer compatibility requires manual testing.</p>
+          </details>
+          <section class="estimate" aria-labelledby="estimate-heading">
+            <h3 id="estimate-heading">Estimated export size</h3>
+            <strong id="estimate-total">—</strong>
+            <p id="estimate-status" class="hint" role="status" aria-live="polite">Select all three files to estimate.</p>
+            <div id="breakdown" class="breakdown" hidden>
+              <span>JPEG <b id="estimate-jpeg"></b></span><span>PDF <b id="estimate-pdf"></b></span>
+              <span>HTML <b id="estimate-html"></b></span><span>Overhead <b id="estimate-overhead"></b></span>
+            </div>
+            <button id="retry-estimate" type="button" hidden>Retry estimate</button>
+          </section>
+          <button id="export" class="primary" type="button" disabled>Export file</button>
+        </aside>
+      </div>
     </fieldset>
-    <p id="status" role="status" aria-live="polite">Loading workspace…</p>
-    <button id="retry" type="button" hidden>Retry loading</button>
+    <div class="status-bar">
+      <p id="status" role="status" aria-live="polite">Loading workspace…</p>
+      <button id="retry" type="button" hidden>Retry loading</button>
+    </div>
   </main>
   <script type="module" src="/src/main.ts"></script>
 </body>

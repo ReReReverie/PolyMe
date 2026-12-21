@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "PolyMe", "width": 760, "height": 650 }],
+    "windows": [{ "title": "PolyMe", "width": 940, "height": 640 }],
     "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self'; connect-src ipc: http://ipc.localhost" }
   },
   "bundle": { "active": false, "icon": ["icons/icon.png", "icons/icon.ico"] }
