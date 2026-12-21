@@ -4,6 +4,13 @@ import "./style.css";
 type PdfViewer = "chrome" | "firefox" | "edge" | "acrobat";
 type HtmlViewer = "chrome" | "firefox" | "edge";
 type Source = "jpeg" | "pdf" | "html";
+type RebuildAction = "copy" | "replace";
+
+interface RebuildSource {
+  name: string;
+  bytes: number;
+  format: Source;
+}
 type Mode = "preserve" | "optimize" | "custom";
 
 interface ExportSettings {
@@ -45,6 +52,14 @@ function element<T extends Element>(selector: string): T {
 
 const editor = element<HTMLFieldSetElement>("#editor");
 const open = element<HTMLButtonElement>("#open");
+const rebuild = element<HTMLButtonElement>("#rebuild");
+const rebuildDialog = element<HTMLDialogElement>("#rebuild-dialog");
+const rebuildFields = element<HTMLFieldSetElement>("#rebuild-fields");
+const rebuildFormat = element<HTMLSelectElement>("#rebuild-format");
+const rebuildActions = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="rebuild-action"]'));
+const rebuildSubmit = element<HTMLButtonElement>("#rebuild-submit");
+const rebuildCancel = element<HTMLButtonElement>("#rebuild-cancel");
+const rebuildStatus = element<HTMLElement>("#rebuild-status");
 const exportButton = element<HTMLButtonElement>("#export");
 const exportFormat = element<HTMLSelectElement>("#export-format");
 const retry = element<HTMLButtonElement>("#retry");
@@ -67,6 +82,8 @@ const retryEstimate = element<HTMLButtonElement>("#retry-estimate");
 const sources: Source[] = ["jpeg", "pdf", "html"];
 let current: Snapshot | null = null;
 let busy = false;
+let rebuildPending = false;
+let rebuildSource: RebuildSource | null = null;
 let revision = 0;
 let estimatedRevision = -1;
 let estimating = false;
@@ -132,6 +149,7 @@ function updateControls(): void {
   readiness.textContent = `${count} of 3 selected`;
   editor.disabled = busy || current === null;
   open.disabled = busy || current === null;
+  rebuild.disabled = busy || current === null;
   exportButton.disabled = busy || count !== sources.length || estimatedRevision !== revision;
   element<HTMLButtonElement>("#save").disabled = busy || current === null || settings() === null;
   retry.disabled = busy;
@@ -244,6 +262,99 @@ function message(value: string, error = false): void {
   status.textContent = value;
   status.classList.toggle("error", error);
 }
+
+function rebuildAction(): RebuildAction {
+  return rebuildActions.find((input) => input.checked)?.value === "replace" ? "replace" : "copy";
+}
+
+function rebuildMessage(value: string, error = false): void {
+  rebuildStatus.textContent = value;
+  rebuildStatus.classList.toggle("error", error);
+}
+
+function updateRebuild(): void {
+  const action = rebuildAction();
+  const format = rebuildFormat.value as Source;
+  const sameFormat = rebuildSource?.format === format;
+  const extensions: Record<Source, string> = { jpeg: ".jpg", pdf: ".pdf", html: ".html" };
+  const stem = rebuildSource?.name.replace(/\.[^.]*$/, "") ?? "";
+  element<HTMLElement>("#rebuild-name-label").textContent = action === "copy" ? "Suggested name" : "New name";
+  element<HTMLElement>("#rebuild-new-name").textContent = stem + (action === "copy" ? "-copy" : "") + extensions[format];
+  rebuildFields.disabled = rebuildPending;
+  rebuildCancel.disabled = rebuildPending;
+  rebuildSubmit.disabled = rebuildPending || !rebuildSource || (action === "replace" && sameFormat);
+  rebuildSubmit.textContent = rebuildPending ? "Working…" : action === "copy" ? "Create copy" : "Replace original";
+  if (!rebuildPending) {
+    rebuildMessage(action === "replace" && sameFormat
+      ? "Choose a different format to replace the original."
+      : action === "replace"
+        ? "The original filename will change. You will be asked to confirm."
+        : "The original will remain unchanged.");
+  }
+}
+
+function showRebuild(source: RebuildSource): void {
+  rebuildSource = source;
+  element<HTMLElement>("#rebuild-name").textContent = source.name;
+  element<HTMLElement>("#rebuild-size").textContent = formatSize(source.bytes);
+  rebuildFormat.value = source.format === "jpeg" ? "pdf" : "jpeg";
+  for (const input of rebuildActions) input.checked = input.value === "copy";
+  updateRebuild();
+  rebuildDialog.showModal();
+  rebuildFormat.focus();
+}
+
+rebuild.addEventListener("click", () => {
+  const previousStatus = status.textContent ?? "";
+  const previousError = status.classList.contains("error");
+  void run("Choosing a PolyMe export…", async () => {
+    const source = await invoke<RebuildSource | null>("pick_rebuild_source");
+    if (source) showRebuild(source);
+    message(source ? previousStatus : "Selection canceled.", source ? previousError : false);
+  });
+});
+
+rebuildFormat.addEventListener("change", updateRebuild);
+for (const input of rebuildActions) input.addEventListener("change", updateRebuild);
+rebuildCancel.addEventListener("click", () => {
+  if (!rebuildPending) rebuildDialog.close();
+});
+rebuildDialog.addEventListener("cancel", (event) => {
+  if (rebuildPending) event.preventDefault();
+});
+rebuildDialog.addEventListener("close", () => {
+  rebuildSource = null;
+  rebuild.focus();
+});
+rebuildSubmit.addEventListener("click", () => {
+  if (rebuildPending || !rebuildSource) return;
+  const format = rebuildFormat.value as Source;
+  const action = rebuildAction();
+  if (action === "replace" && format === rebuildSource.format) return;
+  rebuildPending = true;
+  updateRebuild();
+  rebuildMessage("Waiting for the native dialog…");
+  void (async () => {
+    try {
+      const path = await invoke<string | null>("rebuild_file", { format, action });
+      if (path) {
+        rebuildPending = false;
+        rebuildDialog.close();
+        message(`File rebuilt at ${path}`);
+      } else {
+        rebuildPending = false;
+        updateRebuild();
+        rebuildMessage("Canceled. No changes were made.");
+        rebuildSubmit.focus();
+      }
+    } catch (error: unknown) {
+      rebuildPending = false;
+      updateRebuild();
+      rebuildMessage(error instanceof Error ? error.message : String(error), true);
+      rebuildSubmit.focus();
+    }
+  })();
+});
 
 async function run(label: string, action: () => Promise<void>): Promise<void> {
   if (busy) return;

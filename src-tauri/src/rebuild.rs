@@ -1,0 +1,369 @@
+use crate::ExportFormat as Format;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+
+const MAX_BYTES: usize = 256 * 1024 * 1024;
+
+impl Format {
+    fn from_path(path: &Path) -> Result<Self, String> {
+        match path
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(str::to_ascii_lowercase)
+            .as_deref()
+        {
+            Some("jpg" | "jpeg") => Ok(Self::Jpeg),
+            Some("pdf") => Ok(Self::Pdf),
+            Some("html") => Ok(Self::Html),
+            _ => Err("Choose a PolyMe export with a JPG, PDF or HTML extension.".into()),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Action {
+    Copy,
+    Replace,
+}
+
+#[derive(Clone)]
+struct Selected {
+    path: PathBuf,
+    fingerprint: [u8; 32],
+    format: Format,
+}
+
+#[derive(Default)]
+pub struct Rebuilder(Mutex<Option<Selected>>);
+
+#[derive(Serialize)]
+pub struct SourceInfo {
+    name: String,
+    bytes: usize,
+    format: Format,
+}
+
+fn read_regular(path: &Path) -> Result<Vec<u8>, String> {
+    let metadata =
+        std::fs::symlink_metadata(path).map_err(|e| format!("Could not inspect source: {e}"))?;
+    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > MAX_BYTES as u64
+    {
+        return Err(
+            "Choose a regular PolyMe export no larger than 256 MiB. Links are unsupported.".into(),
+        );
+    }
+    crate::document::read_limited(path, MAX_BYTES)
+}
+
+fn validate(bytes: &[u8]) -> Result<(), String> {
+    if !bytes.starts_with(&[0xff, 0xd8, 0xff, 0xfe]) {
+        return Err("Choose an intact PolyMe export.".into());
+    }
+    let end = crate::document::jpeg_end(bytes)?;
+    if !bytes
+        .get(6..)
+        .is_some_and(|b| b.starts_with(b"%PDF-1.7\n<!doctype html>"))
+        || !bytes[..end]
+            .windows(b"application/octet-stream".len())
+            .any(|w| w == b"application/octet-stream")
+        || !bytes[..end]
+            .windows(b"</html><!--".len())
+            .any(|w| w == b"</html><!--")
+        || !bytes.ends_with(b"%%EOF\n") && !bytes.ends_with(b"%%EOF")
+    {
+        return Err("This is not a recognizable intact PolyMe export. Text-editor changes cannot be repaired.".into());
+    }
+    let marker = b"startxref\n";
+    let index = bytes
+        .windows(marker.len())
+        .rposition(|w| w == marker)
+        .ok_or("The embedded PDF is damaged.")?
+        + marker.len();
+    let offset: usize = std::str::from_utf8(&bytes[index..])
+        .ok()
+        .and_then(|s| s.lines().next())
+        .and_then(|s| s.parse().ok())
+        .ok_or("The embedded PDF is damaged.")?;
+    if offset
+        .checked_add(6)
+        .and_then(|n| bytes.get(n..))
+        .is_none_or(|tail| !tail.starts_with(b"xref\n"))
+    {
+        return Err("The embedded PDF is damaged.".into());
+    }
+    Ok(())
+}
+
+fn recheck(source: &Selected) -> Result<Vec<u8>, String> {
+    let bytes = read_regular(&source.path)?;
+    if fingerprint(&bytes) != source.fingerprint {
+        return Err("The source changed after selection. Choose it again.".into());
+    }
+    Ok(bytes)
+}
+
+fn fingerprint(bytes: &[u8]) -> [u8; 32] {
+    Sha256::digest(bytes).into()
+}
+
+fn display_path(path: &Path) -> String {
+    let value = path.to_string_lossy();
+    if let Some(unc) = value.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{unc}");
+    }
+    value.strip_prefix(r"\\?\").unwrap_or(&value).to_string()
+}
+
+fn target_path(source: &Selected, format: Format) -> Result<PathBuf, String> {
+    if source.format == format {
+        return Err("Choose a different extension to replace the original.".into());
+    }
+    Ok(source.path.with_extension(format.extension()))
+}
+
+fn copy_to(source: &Selected, path: &Path, format: Format) -> Result<(), String> {
+    format.validate_path(path)?;
+    let bytes = recheck(source)?;
+    if path.exists() {
+        return Err("The destination already exists. Choose a new filename.".into());
+    }
+    let parent = path.parent().ok_or("Choose an existing folder.")?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|e| format!("Could not create copy: {e}"))?;
+    use std::io::Write;
+    temp.write_all(&bytes)
+        .and_then(|()| temp.as_file().sync_all())
+        .map_err(|e| format!("Could not write copy: {e}"))?;
+    temp.persist_noclobber(path)
+        .map_err(|e| format!("Could not create copy without overwriting: {}", e.error))?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn rename_no_clobber(from: &Path, to: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn MoveFileW(existing: *const u16, new: *const u16) -> i32;
+    }
+    let from: Vec<u16> = from.as_os_str().encode_wide().chain(Some(0)).collect();
+    let to: Vec<u16> = to.as_os_str().encode_wide().chain(Some(0)).collect();
+    // MoveFileW fails when the destination exists.
+    if unsafe { MoveFileW(from.as_ptr(), to.as_ptr()) } == 0 {
+        return Err(format!(
+            "Could not rename without overwriting: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn rename_no_clobber(_: &Path, _: &Path) -> Result<(), String> {
+    Err("Safe replacement is available on Windows only.".into())
+}
+
+fn replace(source: &Selected, format: Format, confirmed: bool) -> Result<Option<PathBuf>, String> {
+    let target = target_path(source, format)?;
+    if !confirmed {
+        return Ok(None);
+    }
+    drop(recheck(source)?);
+    rename_no_clobber(&source.path, &target)?;
+    Ok(Some(target))
+}
+
+#[tauri::command]
+pub async fn pick_rebuild_source(app: AppHandle) -> Result<Option<SourceInfo>, String> {
+    crate::blocking(move || {
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter("PolyMe export", &["jpg", "jpeg", "pdf", "html"])
+            .blocking_pick_file()
+        else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(|e| e.to_string())?;
+        let format = Format::from_path(&path)?;
+        let bytes = read_regular(&path)?;
+        validate(&bytes)?;
+        let path = path
+            .canonicalize()
+            .map_err(|e| format!("Could not resolve source: {e}"))?;
+        let name = path
+            .file_name()
+            .ok_or("Invalid source name.")?
+            .to_string_lossy()
+            .into_owned();
+        let info = SourceInfo {
+            name,
+            bytes: bytes.len(),
+            format,
+        };
+        *app.state::<Rebuilder>()
+            .0
+            .lock()
+            .map_err(|_| "Rebuilder state unavailable.")? = Some(Selected {
+            path,
+            fingerprint: fingerprint(&bytes),
+            format,
+        });
+        Ok(Some(info))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn rebuild_file(
+    app: AppHandle,
+    format: Format,
+    action: Action,
+) -> Result<Option<String>, String> {
+    crate::blocking(move || {
+        let source = app
+            .state::<Rebuilder>()
+            .0
+            .lock()
+            .map_err(|_| "Rebuilder state unavailable.")?
+            .clone()
+            .ok_or("Choose a PolyMe export first.")?;
+        let result = match action {
+            Action::Copy => {
+                let stem = source
+                    .path
+                    .file_stem()
+                    .ok_or("Invalid source filename.")?
+                    .to_string_lossy();
+                let Some(file) = app
+                    .dialog()
+                    .file()
+                    .add_filter("Export", &[format.extension()])
+                    .set_file_name(format!("{stem}-copy.{}", format.extension()))
+                    .blocking_save_file()
+                else {
+                    return Ok(None);
+                };
+                let path = file.into_path().map_err(|e| e.to_string())?;
+                copy_to(&source, &path, format)?;
+                Some(path)
+            }
+            Action::Replace => {
+                let target = target_path(&source, format)?;
+                let message = format!(
+                    "Rename this file?\n{}\n\nTo:\n{}",
+                    display_path(&source.path),
+                    display_path(&target)
+                );
+                let confirmed = app
+                    .dialog()
+                    .message(message)
+                    .title("Replace original")
+                    .buttons(MessageDialogButtons::OkCancel)
+                    .blocking_show();
+                replace(&source, format, confirmed)?
+            }
+        };
+        Ok(result.map(|path| display_path(&path)))
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lopdf::{dictionary, Document, Object};
+
+    fn combined() -> Vec<u8> {
+        let mut pdf = Document::with_version("1.7");
+        let pages = pdf.new_object_id();
+        let page = pdf.add_object(dictionary! {
+            "Type" => "Page", "Parent" => pages,
+            "MediaBox" => vec![0.into(), 0.into(), 200.into(), 200.into()],
+        });
+        pdf.objects.insert(
+            pages,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1,
+            }),
+        );
+        let catalog = pdf.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+        pdf.trailer.set("Root", catalog);
+        let mut pdf_bytes = Vec::new();
+        pdf.save_to(&mut pdf_bytes).unwrap();
+        crate::export::prepare(
+            &crate::feasibility::fixture_jpeg().unwrap(),
+            &pdf_bytes,
+            b"<!doctype html><p>Test</p>",
+            Default::default(),
+        )
+        .unwrap()
+        .bytes
+    }
+
+    fn selected(path: PathBuf, bytes: &[u8], format: Format) -> Selected {
+        std::fs::write(&path, bytes).unwrap();
+        Selected {
+            path,
+            fingerprint: fingerprint(bytes),
+            format,
+        }
+    }
+
+    #[test]
+    fn validates_combined_and_rejects_damaged_files() {
+        let bytes = combined();
+        validate(&bytes).unwrap();
+        assert!(validate(b"ordinary file").is_err());
+        assert!(validate(&bytes[..bytes.len() / 2]).is_err());
+        let mut damaged = bytes.clone();
+        damaged[0] = b'?';
+        assert!(validate(&damaged).is_err());
+    }
+
+    #[test]
+    fn copies_preserve_bytes_and_refuse_collisions_or_stale_sources() {
+        let dir = tempfile::tempdir().unwrap();
+        let bytes = combined();
+        let source = selected(dir.path().join("original.html"), &bytes, Format::Html);
+        assert!(copy_to(&source, &source.path, Format::Html).is_err());
+        for format in [Format::Jpeg, Format::Pdf, Format::Html] {
+            let path = dir.path().join(format!("copy.{}", format.extension()));
+            copy_to(&source, &path, format).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+            assert!(copy_to(&source, &path, format).is_err());
+        }
+        std::fs::write(&source.path, b"changed").unwrap();
+        assert!(copy_to(&source, &dir.path().join("stale.pdf"), Format::Pdf).is_err());
+        assert_eq!(std::fs::read(&source.path).unwrap(), b"changed");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn replacement_is_confirmed_and_never_clobbers() {
+        let dir = tempfile::tempdir().unwrap();
+        let bytes = combined();
+        let source = selected(dir.path().join("original.html"), &bytes, Format::Html);
+        assert!(replace(&source, Format::Html, true).is_err());
+        assert!(replace(&source, Format::Pdf, false).unwrap().is_none());
+        let target = dir.path().join("original.pdf");
+        std::fs::write(&target, b"existing").unwrap();
+        assert!(replace(&source, Format::Pdf, true).is_err());
+        assert_eq!(std::fs::read(&target).unwrap(), b"existing");
+        assert_eq!(std::fs::read(&source.path).unwrap(), bytes);
+        std::fs::remove_file(&target).unwrap();
+        assert_eq!(
+            replace(&source, Format::Pdf, true).unwrap(),
+            Some(target.clone())
+        );
+        assert_eq!(std::fs::read(target).unwrap(), bytes);
+        assert!(!source.path.exists());
+    }
+}

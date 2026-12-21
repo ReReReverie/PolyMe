@@ -195,3 +195,52 @@ summary { cursor: pointer; font-weight: 600; border-radius: 4px; }
   .primary { border: 2px solid ButtonText; }
   .mark, .art { forced-color-adjust: none; }
 }
+
+dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 14px 42px #0004;
+}
+dialog::backdrop { background: #11192380; }
+.dialog-content { display: flex; flex-direction: column; gap: 12px; padding: 22px; }
+.dialog-help, .field-caption, .rebuild-result, #rebuild-status {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rebuild-source {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--inspector);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rebuild-source strong, .rebuild-result strong { overflow-wrap: anywhere; }
+.dialog-field { display: grid; gap: 4px; }
+.rebuild-actions { display: grid; gap: 6px; margin-top: 12px; }
+.rebuild-actions legend { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.rebuild-actions label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+  color: var(--text);
+}
+.rebuild-actions input { margin: 3px 0 0; accent-color: var(--accent); }
+.rebuild-actions small { display: block; color: var(--muted); font-size: 12px; }
+.rebuild-result strong { display: block; color: var(--text); }
+.dialog-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 440px) {
+  .dialog-content { padding: 16px; }
+}
+@media (forced-colors: active) {
+  dialog, .rebuild-source, .rebuild-actions label { border: 1px solid CanvasText; }
+}

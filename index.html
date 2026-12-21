@@ -40,9 +40,10 @@
         <svg class="mark" aria-hidden="true"><use href="#mark"/></svg>
         <div><h1>PolyMe</h1><p>Offline file mixer</p></div>
       </div>
-      <nav class="project-actions" aria-label="Project actions">
+      <nav class="project-actions" aria-label="Workspace actions">
         <button id="open" type="button" disabled>Open project</button>
         <button id="save" type="button" disabled>Save project</button>
+        <button id="rebuild" type="button" disabled>Rebuild file…</button>
       </nav>
     </header>
     <fieldset id="editor" disabled>
@@ -147,6 +148,37 @@
       <button id="retry" type="button" hidden>Retry loading</button>
     </div>
   </main>
+  <dialog id="rebuild-dialog" aria-labelledby="rebuild-heading" aria-describedby="rebuild-help">
+    <div class="dialog-content">
+      <h2 id="rebuild-heading">Rebuild file</h2>
+      <p id="rebuild-help" class="dialog-help">Change the extension of an existing PolyMe export. The file’s bytes stay unchanged. This cannot repair a damaged file.</p>
+      <div class="rebuild-source">
+        <span class="field-caption">Selected file</span>
+        <strong id="rebuild-name"></strong>
+        <span id="rebuild-size" class="file-size"></span>
+      </div>
+      <fieldset id="rebuild-fields">
+        <label for="rebuild-format" class="dialog-field">New format
+          <select id="rebuild-format">
+            <option value="jpeg">JPEG (.jpg)</option>
+            <option value="pdf">PDF (.pdf)</option>
+            <option value="html">HTML (.html)</option>
+          </select>
+        </label>
+        <fieldset class="rebuild-actions">
+          <legend>File action</legend>
+          <label><input type="radio" name="rebuild-action" value="copy" checked /> <span>Create a copy<small>Keep the original and choose where to save.</small></span></label>
+          <label><input type="radio" name="rebuild-action" value="replace" /> <span>Replace original<small>Rename in the same folder after confirmation.</small></span></label>
+        </fieldset>
+      </fieldset>
+      <p class="rebuild-result"><span id="rebuild-name-label">Suggested name</span> <strong id="rebuild-new-name"></strong></p>
+      <p id="rebuild-status" role="status" aria-live="polite"></p>
+      <div class="dialog-buttons">
+        <button id="rebuild-cancel" type="button">Cancel</button>
+        <button id="rebuild-submit" class="primary" type="button">Create copy</button>
+      </div>
+    </div>
+  </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

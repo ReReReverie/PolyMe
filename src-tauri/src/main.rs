@@ -4,6 +4,7 @@ mod document;
 mod export;
 #[cfg(test)]
 mod feasibility;
+mod rebuild;
 
 use document::{Assets, Preferences, Slot, Snapshot, MAX_PROJECT};
 use export::{ExportSettings, PreparedExport, SizeEstimate};
@@ -71,7 +72,7 @@ impl Session {
 #[derive(Default)]
 struct Editor(Mutex<Session>, Mutex<()>);
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum ExportFormat {
     Jpeg,
@@ -367,10 +368,13 @@ async fn export_project(
 fn main() {
     tauri::Builder::default()
         .manage(Editor::default())
+        .manage(rebuild::Rebuilder::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             initial,
             estimate_export,
+            rebuild::pick_rebuild_source,
+            rebuild::rebuild_file,
             import_image,
             import_pdf,
             import_html,

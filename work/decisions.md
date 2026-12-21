@@ -1,5 +1,9 @@
 # Decisions
 
+- M9 adds a Rebuilder for existing combined files. Default to copying. An explicit replacement renames the original in its current directory, preserving every byte. Never overwrite a different file. Both actions are independent of editing the three source assets.
+
+- Rebuild checks the structure of current PolyMe exports, with a 256 MiB input limit to bound memory use. Store the selected path and a SHA-256 fingerprint in the backend and check for source changes after native confirmation. This is a format switch, with no recovery of already damaged bytes.
+
 - M7 chooses the initial extension in the editor and lets the user change the base name in Save As. Keep the extension separate from the content and the preparation cache. Use a suggested name distinct from source files. HTML remains the default.
 
 - M6 applies the supplied HIG overview to the existing Windows app. Retain native Windows chrome, dialogs, conventions and system fonts. Use an adaptive editor, restrained surfaces and accessible controls. Keep manual UI testing with the user.

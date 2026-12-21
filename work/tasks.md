@@ -2,6 +2,8 @@
 
 | Task | Luna Max chat | Ownership | Status and evidence | Dependencies |
 |---|---|---|---|---|
+| M9B | 01a29516-f981-7a11-93f7-f9a188e858be | Rust rebuild commands, shared validation, tests, Cargo files, README, release, local commit | Complete. Windows file tests and release passed. Manager verified executable hashes. work/handoffs/M9B.md | M9U integrated, local checkpoint only |
+| M9U | 01a296ec-5ba7-7dd3-8a0e-09e29e7ef5c6 | index.html, src/main.ts, src/style.css | Complete. Frontend build and mocked checks passed. work/handoffs/M9U.md | Released for integration |
 | M8D | 01a29516-f981-7a11-93f7-f9a188e858be | README.md, work/handoffs/M8D.md, local checkpoint | Complete. Reviewed credit and link against supplied repository, diff check passed | Documentation only, starts at 21f1ff9 |
 | M7F | 01a29516-f981-7a11-93f7-f9a188e858be | src-tauri/src/main.rs, index.html, src/main.ts, README.md, Windows release, local commit | Complete. Extension picker, validation, mocked checks and release verified. work/handoffs/M7F.md | M6 at f12ef50, local checkpoint only |
 | M6U | 01a296ec-5ba7-7dd3-8a0e-09e29e7ef5c6 | index.html, src/main.ts, src/style.css, window sizing in tauri.conf.json, integration and release | Complete. Source review, mock checks, npm and Windows release build passed. Executable verified. work/handoffs/M6U.md | M5 at dd2cc3b, local checkpoint only |

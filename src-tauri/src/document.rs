@@ -188,9 +188,9 @@ pub fn validate_export_image(jpeg: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-pub fn import_jpeg(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    if bytes.len() > MAX_JPEG || !bytes.starts_with(&[0xff, 0xd8]) {
-        return Err("Choose a JPEG file no larger than 12 MiB.".into());
+pub fn jpeg_end(bytes: &[u8]) -> Result<usize, String> {
+    if !bytes.starts_with(&[0xff, 0xd8]) {
+        return Err("Choose a valid JPEG file.".into());
     }
     // Walk JPEG segments and entropy-coded scans so embedded thumbnails cannot
     // be mistaken for the end of the main image.
@@ -216,10 +216,7 @@ pub fn import_jpeg(bytes: &[u8]) -> Result<Vec<u8>, String> {
         in_scan = false;
         match marker {
             0xd9 => {
-                let jpeg = &bytes[..position];
-                decode_jpeg(jpeg)?;
-                validate_export_image(jpeg)?;
-                return Ok(jpeg.to_vec());
+                return Ok(position);
             }
             0xd8 | 0x00 | 0xd0..=0xd7 => return Err("Invalid JPEG marker sequence.".into()),
             0x01 => continue,
@@ -236,6 +233,16 @@ pub fn import_jpeg(bytes: &[u8]) -> Result<Vec<u8>, String> {
             }
         }
     }
+}
+
+pub fn import_jpeg(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    if bytes.len() > MAX_JPEG {
+        return Err("Choose a JPEG file no larger than 12 MiB.".into());
+    }
+    let jpeg = &bytes[..jpeg_end(bytes)?];
+    decode_jpeg(jpeg)?;
+    validate_export_image(jpeg)?;
+    Ok(jpeg.to_vec())
 }
 
 fn preview(bytes: &[u8]) -> Result<String, String> {

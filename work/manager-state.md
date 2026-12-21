@@ -2,7 +2,7 @@
 
 Active manager `01a29516-5e19-7c71-b141-934162ba56ff` on user-approved Astra High. The user requires short local commits for major changes, with pushes only on explicit request. No worktrees or UI/viewer launches.
 
-M8D on codex/credit-bryl-lim adds the README credit for Bryl Lim’s one-file repository. The manager reviewed the link and focused diff. Local checkpoint only. The Rebuilder is a discussion only. No remote changes requested.
+M9 on codex/rebuild-file follows 429fb87, the local README attribution checkpoint. M9U completed the dialog and mock tests. M9B integrated the picker, byte-preserving file operations and source fingerprint check. Rust formatting, Clippy, 22 Rust test executions, frontend and Windows release passed. Manager verified the release and outputs/PolyMe.exe against work/handoffs/M9B.md. Local checkpoint only. No open assignments or push authorization. The user will test the UI and native dialogs manually.
 
 M7 fixes the missing export extension choice. M7F owns the local checkpoint on codex/export-format. Manager review checked the selector, filename validation, filter mapping and unchanged byte path. Mocked tests passed for three formats, estimate reuse, cancellation and separate project saves. Formatting, Clippy, 19 Rust test executions, frontend and Windows builds passed. Manager verified both executable hashes match work/handoffs/M7F.md. No remaining implementation assignments or push authorization. The user will check the native Save As dialog and viewers manually.
 

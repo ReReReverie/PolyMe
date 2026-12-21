@@ -2,6 +2,14 @@
 
 ## Goal and scope
 
+### M9 requested change — copy or replace
+
+The user requested both options following the Rebuilder discussion. Apply them to an existing combined export. No changes to the three source imports, editable project, normal export or estimate.
+
+- Select a PolyMe export and choose JPEG, PDF or HTML. Create a copy is the default and leaves the original untouched. Replace original changes only the extension in the same directory after confirming the exact change.
+- Preserve all bytes. Reject unsupported inputs, unchanged replace targets, stale sources and destination conflicts. Cancellation and failures must leave the original usable. No file repair, new archive format or extra output set.
+- Verify with synthetic files, including both actions and error paths. Test frontend state and build the Windows executable. No GUI or viewer launches. Local checkpoint only.
+
 ### M7 reported issue — choose the export extension
 
 The user saw a file named portfolio and could not change its format. Replace the hardcoded export suggestion with an explicit JPG, PDF or HTML choice in the editor. Keep the name editable in Save As and use the chosen extension. One export still contains all three views. Keep editable .polyme saves separate.
