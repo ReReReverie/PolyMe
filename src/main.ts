@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { setupTutorial } from "./tutorial";
+import { Onboarding, type Slot, type Step } from "./onboarding";
 import "./style.css";
 
 type PdfViewer = "chrome" | "firefox" | "edge" | "acrobat";
@@ -96,6 +97,88 @@ let estimatedRevision = -1;
 let estimating = false;
 let estimateTimer: ReturnType<typeof setTimeout> | undefined;
 let lastCustom = { quality: 85, max_edge: 0, compress_pdf: true };
+let onboarding: Onboarding<Snapshot> | null = null;
+let renderedStep: Step | null = null;
+let pickerWasPending = false;
+
+const onboardingPanel = element<HTMLElement>("#onboarding");
+const workspaceShell = element<HTMLElement>("#workspace-shell");
+const onboardingTitle = element<HTMLElement>("#onboarding-title");
+const onboardingFile = element<HTMLElement>("#onboarding-file");
+const onboardingError = element<HTMLElement>("#onboarding-error");
+const onboardingBack = element<HTMLButtonElement>("#onboarding-back");
+const onboardingNo = element<HTMLButtonElement>("#onboarding-no");
+const onboardingYes = element<HTMLButtonElement>("#onboarding-yes");
+const onboardingChoose = element<HTMLButtonElement>("#onboarding-choose");
+const onboardingNext = element<HTMLButtonElement>("#onboarding-next");
+const importCommands: Record<Slot, string> = {
+  jpeg: "import_image", pdf: "import_pdf", html: "import_html",
+};
+
+function renderOnboarding(): void {
+  if (!onboarding) return;
+  const { step, pending, selected, error } = onboarding;
+  const changed = renderedStep !== step;
+  renderedStep = step;
+  const enteringEditor = step === "editor";
+  onboardingPanel.hidden = enteringEditor;
+  workspaceShell.hidden = !enteringEditor;
+  if (enteringEditor) {
+    if (changed) menuButton.focus();
+    return;
+  }
+  const titles: Record<Exclude<Step, "editor">, string> = {
+    question: "Is this your first time?",
+    welcome: "Hi, welcome to PolyMe!",
+    overview: "Your photo, résumé, and portfolio in one file.",
+    jpeg: "Let’s get started!",
+    pdf: "Add your résumé.",
+    html: "Add your portfolio.",
+  };
+  const slot = step === "jpeg" || step === "pdf" || step === "html" ? step : null;
+  onboardingTitle.textContent = titles[step];
+  onboardingPanel.classList.toggle("show-overview", step === "overview");
+  element<HTMLElement>("#onboarding-art").hidden = step !== "overview";
+  onboardingFile.hidden = !slot || !selected[slot];
+  onboardingFile.textContent = slot ? selected[slot] ?? "" : "";
+  onboardingError.textContent = error;
+  onboardingBack.hidden = step === "question";
+  onboardingNo.hidden = onboardingYes.hidden = step !== "question";
+  onboardingChoose.hidden = !slot;
+  onboardingChoose.textContent = slot ? `Choose ${slot === "jpeg" ? "JPG" : slot.toUpperCase()}` : "";
+  onboardingNext.hidden = step === "question";
+  onboardingNext.textContent = step === "html" ? "Open editor" : "Next";
+  onboardingNext.disabled = pending || (!!slot && !selected[slot]);
+  for (const button of [onboardingBack, onboardingNo, onboardingYes, onboardingChoose]) {
+    button.disabled = pending;
+  }
+  onboardingPanel.setAttribute("aria-busy", String(pending));
+  if (changed) onboardingTitle.focus();
+  else if (pickerWasPending && !pending && slot) onboardingChoose.focus();
+  pickerWasPending = pending;
+}
+
+function startOnboarding(): void {
+  if (!onboarding) {
+    const profile = {
+      getItem: (key: string) => window.localStorage.getItem(key),
+      setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
+    };
+    onboarding = new Onboarding<Snapshot>(
+      profile,
+      (slot) => invoke<Snapshot | null>(importCommands[slot]),
+      (snapshot) => display(snapshot, false),
+      renderOnboarding,
+    );
+  }
+  renderOnboarding();
+}
+
+onboardingNo.addEventListener("click", () => onboarding?.answer(false));
+onboardingYes.addEventListener("click", () => onboarding?.answer(true));
+onboardingBack.addEventListener("click", () => onboarding?.back());
+onboardingNext.addEventListener("click", () => onboarding?.next());
+onboardingChoose.addEventListener("click", () => { void onboarding?.choose(); });
 
 function selectedMode(): Mode {
   return (modeInputs.find((input) => input.checked)?.value ?? "preserve") as Mode;
@@ -443,21 +526,19 @@ function initialize(): void {
       display(await invoke<Snapshot>("initial"), true);
       retry.hidden = true;
       message(current?.notice ?? "Workspace ready.");
+      startOnboarding();
     } catch (error: unknown) {
+      workspaceShell.hidden = false;
       retry.hidden = false;
       throw error;
     }
   });
 }
 
-for (const [source, command] of [
-  ["jpeg", "import_image"],
-  ["pdf", "import_pdf"],
-  ["html", "import_html"],
-] as const) {
+for (const source of sources) {
   element<HTMLButtonElement>(`#choose-${source}`).addEventListener("click", () => {
     void run(`Choosing ${source.toUpperCase()}…`, async () => {
-      const result = await invoke<Snapshot | null>(command);
+      const result = await invoke<Snapshot | null>(importCommands[source]);
       if (result) display(result, false);
       message(result ? `${source.toUpperCase()} selected.` : "Selection canceled.");
     });

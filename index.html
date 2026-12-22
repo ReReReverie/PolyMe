@@ -34,6 +34,26 @@
       <path d="m19 26-4 4 4 4m8-8 4 4-4 4m-3-10-3 12" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
   </svg>
+  <section id="onboarding" class="onboarding" aria-labelledby="onboarding-title" hidden>
+    <div class="onboarding-content">
+      <div id="onboarding-art" class="onboarding-art" aria-hidden="true" hidden>
+        <figure><svg><use href="#photo-art"/></svg><figcaption>JPG</figcaption></figure>
+        <figure><svg><use href="#pdf-art"/></svg><figcaption>PDF</figcaption></figure>
+        <figure><svg><use href="#html-art"/></svg><figcaption>HTML</figcaption></figure>
+      </div>
+      <h1 id="onboarding-title" tabindex="-1"></h1>
+      <p id="onboarding-file" class="onboarding-file" hidden></p>
+      <p id="onboarding-error" class="onboarding-error" role="status" aria-live="polite"></p>
+      <div class="onboarding-actions">
+        <button id="onboarding-back" type="button" hidden>Back</button>
+        <button id="onboarding-no" type="button" hidden>No</button>
+        <button id="onboarding-yes" type="button" hidden>Yes</button>
+        <button id="onboarding-choose" type="button" hidden></button>
+        <button id="onboarding-next" type="button" hidden>Next</button>
+      </div>
+    </div>
+  </section>
+  <div id="workspace-shell" hidden>
   <nav class="menu-bar" aria-label="Application menu">
     <div class="file-menu">
       <button id="file-menu-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="file-menu-items">File <span aria-hidden="true">⌄</span></button>
@@ -163,6 +183,7 @@
       <button id="retry" type="button" hidden>Retry loading</button>
     </div>
   </main>
+  </div>
   <dialog id="rebuild-dialog" aria-labelledby="rebuild-heading" aria-describedby="rebuild-help">
     <div class="dialog-content">
       <h2 id="rebuild-heading">Change format</h2>

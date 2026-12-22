@@ -337,3 +337,70 @@ dialog::backdrop { background: #11192380; }
   .tutorial-target { outline-color: Highlight !important; }
   #tutorial-dialog::backdrop { background: transparent; }
 }
+
+#workspace-shell:not([hidden]) { display: flex; flex: 1; flex-direction: column; }
+.onboarding {
+  color-scheme: dark;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(24px, 6vw, 72px);
+  background: #43218b;
+  color: #fff;
+}
+.onboarding-content {
+  position: relative;
+  width: min(100%, 680px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.onboarding h1 {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 48px);
+  line-height: 1.15;
+  color: inherit;
+}
+.onboarding h1:focus { outline: none; }
+.onboarding-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.onboarding button {
+  min-height: 42px;
+  padding: 8px 20px;
+  background: #fff;
+  color: #32166c;
+  border: 2px solid #fff;
+  border-radius: 9px;
+}
+.onboarding button:hover:not(:disabled) { background: #e8dcff; }
+.onboarding button:focus-visible { outline: 3px solid #ffe79b; outline-offset: 4px; }
+.onboarding-file, .onboarding-error { margin: 0; overflow-wrap: anywhere; max-width: 100%; }
+.onboarding-file { color: #e9dfff; font-weight: 600; }
+.onboarding-error { color: #ffe3a3; }
+.onboarding-error:empty { display: none; }
+.onboarding-art { display: flex; gap: clamp(12px, 4vw, 32px); justify-content: center; }
+.onboarding-art figure { margin: 0; display: grid; justify-items: center; gap: 4px; }
+.onboarding-art svg { width: clamp(40px, 8vw, 64px); height: auto; aspect-ratio: 48 / 56; }
+.onboarding-art figcaption { font-size: 12px; font-weight: 700; }
+@media (forced-colors: active) {
+  .onboarding { border: 1px solid CanvasText; }
+  .onboarding button:focus-visible { outline-color: Highlight; }
+}
+
+.show-overview .onboarding-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  justify-items: center;
+}
+.show-overview .onboarding-art { display: contents; }
+.show-overview .onboarding-art figure:first-child { grid-area: 2 / 1; }
+.show-overview .onboarding-art figure:nth-child(2) { grid-area: 1 / 2; }
+.show-overview .onboarding-art figure:nth-child(3) { grid-area: 2 / 3; }
+.show-overview #onboarding-title { grid-area: 2 / 2; }
+.show-overview .onboarding-actions { grid-column: 1 / -1; }
+@media (max-width: 540px) {
+  .show-overview .onboarding-content { display: flex; }
+  .show-overview .onboarding-art { display: flex; }
+}
