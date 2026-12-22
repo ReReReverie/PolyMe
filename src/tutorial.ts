@@ -17,12 +17,12 @@ const steps: Step[] = [
   },
   {
     title: "Choose a JPEG",
-    text: "Choose JPEG to add an image, or open a standalone JPG with Open file. Replace JPEG changes only the image. Its preview and size appear here.",
+    text: "Choose JPEG to add an image, or use Change contents to load a standalone JPG. Replace JPEG changes only the image. Its preview and size appear here.",
     target: "#choose-jpeg",
   },
   {
     title: "Choose a PDF",
-    text: "Select a static PDF, such as a résumé. Replace PDF swaps the document without changing the image or web page. Open file can also load a standalone PDF.",
+    text: "Select a static PDF, such as a résumé. Replace PDF swaps the document without changing the image or web page. Change contents can also load a standalone PDF.",
     target: "#choose-pdf",
   },
   {
@@ -31,8 +31,8 @@ const steps: Step[] = [
     target: "#choose-html",
   },
   {
-    title: "Save and open files",
-    text: "Open file loads all three parts of a combined file. Opening a standalone file changes only its matching part. Save file writes a combined file when all three parts are ready. For an opened file, choose Create a copy or Replace original. There is no autosave.",
+    title: "Save and change contents",
+    text: "Change contents loads all three parts of a combined PolyMe file for editing, or replaces the matching slot with a standalone JPG, PDF or HTML file. Save file writes a combined file when all three parts are ready. For an opened file, choose Create a copy or Replace original. There is no autosave.",
     target: ".workspace-actions",
   },
   {

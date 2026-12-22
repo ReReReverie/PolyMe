@@ -32,7 +32,7 @@ Choose a JPEG, PDF and HTML file independently. Each choice replaces only its ow
 
 For the HTML slot, choose a standalone HTML page or a ZIP containing `index.html` at the root or inside one enclosing folder. Include linked local CSS and referenced JPEG, PNG, GIF or WebP images in the archive. Paths resolve relative to the page or stylesheet. PolyMe embeds the assets into a self-contained, offline page that must fit the 8 MiB HTML limit. The same picker is available during onboarding. Missing assets, external references and active content are rejected. ZIP files may be up to 16 MiB compressed, 32 MiB expanded and 256 entries.
 
-Open a combined PolyMe file with **Open file** to restore all three views. Opening a standalone JPEG, PDF or HTML replaces only its matching slot. Opening a combined file starts in Preserve quality. Viewer choices remain session preferences.
+Use **Change contents** to load all three views of a combined PolyMe file for editing, or to replace only the matching slot with a standalone JPEG, PDF or HTML file. Opening a combined file starts in Preserve quality. Viewer choices remain session preferences.
 
 Use **Save file** or **Export file** to write a combined file after all three slots are ready. Choose JPEG (.jpg), PDF (.pdf), or HTML (.html) under Export format. The output contains all three views regardless of the extension. There is no autosave. Save before closing PolyMe. Export may rewrite the PDF structure to relocate its index while preserving its pages and text.
 

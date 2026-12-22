@@ -338,7 +338,7 @@ fn open_selected(
     };
     if let Some(required) = required {
         if !matches!(&loaded, LoadedFile::Standalone(slot, _) if *slot == required) {
-            return Err("Use Open file to open a combined PolyMe export.".into());
+            return Err("Use Change contents to open a combined PolyMe export.".into());
         }
     }
     let slot = match &loaded {
