@@ -27,7 +27,7 @@ const steps: Step[] = [
   },
   {
     title: "Choose an HTML page",
-    text: "Choose HTML to add a self-contained, offline page. Replace HTML changes only the page. Open file can also load a standalone HTML file.",
+    text: "Choose HTML / ZIP to add an offline page or a ZIP containing index.html, local CSS and images. The result must fit the 8 MiB HTML limit. Replacing it changes only the HTML slot.",
     target: "#choose-html",
   },
   {

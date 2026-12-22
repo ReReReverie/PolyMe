@@ -55,6 +55,7 @@
           <li><span>HTML</span><span class="sr-only"></span></li>
         </ol>
       </div>
+      <p id="onboarding-html-hint" hidden>Choose an HTML page or a ZIP with index.html, local CSS and images. The offline page must fit 8 MiB.</p>
       <p id="onboarding-error" class="onboarding-error" role="status" aria-live="polite"></p>
       <div class="onboarding-actions">
         <button id="onboarding-no" type="button" hidden>No</button>
@@ -120,8 +121,9 @@
               <div class="art"><svg aria-hidden="true"><use href="#html-art"/></svg></div>
               <div class="file-info"><h3>HTML page <span id="html-state" class="state" hidden>Selected</span></h3>
                 <p id="html-name" class="filename">No file selected</p><p id="html-size" class="file-size" hidden></p>
+                <p>HTML or ZIP with index.html, local CSS and images</p>
               </div>
-              <button id="choose-html" type="button">Choose HTML</button>
+              <button id="choose-html" type="button">Choose HTML / ZIP</button>
             </article>
           </div>
           <p class="privacy">Open a combined file or choose sources individually. Replacing one source keeps the other two. All processing stays on this device.</p>

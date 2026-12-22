@@ -26,6 +26,8 @@ Open PolyMe and select **Tutorial** in the top menu bar. Use **Next** and **Back
 
 Choose a JPEG, PDF and HTML file independently. Each choice replaces only its own file. The editor starts empty. PDF and HTML viewer preferences are independent and do not certify compatibility.
 
+For the HTML slot, choose a standalone HTML page or a ZIP containing `index.html` at the root or inside one enclosing folder. Include linked local CSS and referenced JPEG, PNG, GIF or WebP images in the archive. Paths resolve relative to the page or stylesheet. PolyMe embeds the assets into a self-contained, offline page that must fit the 8 MiB HTML limit. The same picker is available during onboarding. Missing assets, external references and active content are rejected. ZIP files may be up to 16 MiB compressed, 32 MiB expanded and 256 entries.
+
 Open a combined PolyMe file with **Open file** to restore all three views. Opening a standalone JPEG, PDF or HTML replaces only its matching slot. Opening a combined file starts in Preserve quality. Viewer choices remain session preferences.
 
 Use **Save file** or **Export file** to write a combined file after all three slots are ready. Choose JPEG (.jpg), PDF (.pdf), or HTML (.html) under Export format. The output contains all three views regardless of the extension. There is no autosave. Save before closing PolyMe. Export may rewrite the PDF structure to relocate its index while preserving its pages and text.
@@ -52,7 +54,7 @@ Combined exports can be up to 256 MiB. Converting a JPG to PDF or HTML creates a
 
 - JPEG: 12 MiB, 12 megapixels and 8,192 pixels per side. Incompatible JPEG comment sequences are rejected.
 - PDF: 25 MiB and 1–200 pages. Use an unencrypted, static PDF without forms or active content. Standard web links are disabled during export. Other unsupported actions are rejected.
-- HTML: 8 MiB, UTF-8, static and self-contained. Use embedded data URLs for images and local anchors for links. Scripts and frames are unsupported in the input. External stylesheets and images are not bundled. PolyMe's local wrapper uses JavaScript to display the document in a sandbox.
+- HTML: 8 MiB after embedding, UTF-8, static and self-contained. Standalone pages use embedded data URLs for images and local anchors for links. ZIP imports can include local stylesheets and images. Scripts and frames are unsupported in the input. PolyMe's local wrapper uses JavaScript to display the document in a sandbox.
 - Combined files: 256 MiB. Unsupported byte sequences can prevent export. Canceled or invalid imports preserve the previous selection.
 
 ## Manual test

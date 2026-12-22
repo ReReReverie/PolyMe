@@ -159,6 +159,7 @@ function renderOnboarding(): void {
   element<HTMLElement>("#onboarding-art").hidden = step !== "overview";
   pickerArt.hidden = !slot;
   progress.hidden = !slot;
+  element<HTMLElement>("#onboarding-html-hint").hidden = slot !== "html";
   if (slot) {
     pickerArtUse.setAttribute("href", `#${lessonArt[slot]}`);
     // The controller advances only after accepting each required source.
@@ -175,7 +176,7 @@ function renderOnboarding(): void {
   onboardingError.textContent = error;
   onboardingNo.hidden = onboardingYes.hidden = step !== "question";
   onboardingChoose.hidden = !slot;
-  onboardingChoose.textContent = slot ? `Choose ${slot === "jpeg" ? "JPG" : slot.toUpperCase()}` : "";
+  onboardingChoose.textContent = slot === "html" ? "Choose HTML / ZIP" : slot ? `Choose ${slot === "jpeg" ? "JPG" : "PDF"}` : "";
   for (const button of [onboardingNo, onboardingYes, onboardingChoose]) {
     button.disabled = pending;
   }
@@ -343,7 +344,7 @@ function display(snapshot: Snapshot, applyPreferences: boolean): void {
     state.hidden = name === null;
     state.classList.toggle("selected", name !== null);
     element<HTMLButtonElement>(`#choose-${source}`).textContent =
-      `${name ? "Replace" : "Choose"} ${source.toUpperCase()}`;
+      `${name ? "Replace" : "Choose"} ${source === "html" ? "HTML / ZIP" : source.toUpperCase()}`;
   }
   if (snapshot.preview) {
     preview.src = snapshot.preview;

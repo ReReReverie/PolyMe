@@ -5,7 +5,10 @@ mod document;
 mod export;
 #[cfg(test)]
 mod feasibility;
+mod html_bundle;
 mod html_render;
+mod html_zip;
+mod html_zip_css;
 mod rebuild;
 
 use document::{Asset, Assets, Preferences, Slot, Snapshot};
@@ -313,8 +316,26 @@ fn open_selected(
     required: Option<Slot>,
 ) -> Result<Snapshot, String> {
     const MAX_COMBINED: usize = 256 * 1024 * 1024;
-    let bytes = document::read_limited(&path, required.map_or(MAX_COMBINED, Slot::limit))?;
-    let loaded = load_file(&path, &bytes)?;
+    let zip_import = required == Some(Slot::Html)
+        && path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"));
+    let limit = if zip_import {
+        html_zip::MAX_ZIP_BYTES
+    } else {
+        required.map_or(MAX_COMBINED, Slot::limit)
+    };
+    let bytes = document::read_limited(&path, limit)?;
+    let loaded = if zip_import {
+        let html = html_bundle::normalize(&bytes)?;
+        LoadedFile::Standalone(
+            Slot::Html,
+            document::import_asset(Slot::Html, filename(&path)?, &html)?,
+        )
+    } else {
+        load_file(&path, &bytes)?
+    };
     if let Some(required) = required {
         if !matches!(&loaded, LoadedFile::Standalone(slot, _) if *slot == required) {
             return Err("Use Open file to open a combined PolyMe export.".into());
@@ -419,7 +440,7 @@ async fn import_slot(app: AppHandle, slot: Slot) -> Result<Option<Snapshot>, Str
         let (label, extensions): (&str, &[&str]) = match slot {
             Slot::Jpeg => ("JPEG image", &["jpg", "jpeg"]),
             Slot::Pdf => ("PDF document", &["pdf"]),
-            Slot::Html => ("Offline HTML", &["html", "htm"]),
+            Slot::Html => ("Offline HTML or ZIP", &["html", "htm", "zip"]),
         };
         let Some(file) = app
             .dialog()
