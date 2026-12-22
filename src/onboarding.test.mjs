@@ -38,11 +38,11 @@ function clock() {
 function reachJpeg(flow, time) {
   flow.answer(true);
   assert.equal(flow.step, "welcome");
-  time.advance(1499);
+  time.advance(1999);
   assert.equal(flow.step, "welcome");
   time.advance(1);
   assert.equal(flow.step, "overview");
-  time.advance(1499);
+  time.advance(1999);
   assert.equal(flow.step, "overview");
   time.advance(1);
   assert.equal(flow.step, "jpeg");
