@@ -4,3 +4,5 @@ src-tauri/target/
 src-tauri/gen/
 *.log
 work/verification/
+/work/polyme-ad/
+/outputs/PolyMe-15s-ad.mp4

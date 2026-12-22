@@ -1,5 +1,9 @@
 # Decisions
 
+- M18 treats ZIP as a source for the existing HTML slot. Resolve `index.html` at the archive root or one enclosing folder, inline local CSS, and encode referenced images directly into the HTML. Archive reads are bounded and in memory. The resulting page follows the existing static content rules and 8 MiB limit.
+
+- M16 adds standalone conversion to Change format. Standalone conversion creates a new output. Combined files use the existing byte-preserving view switch. JPG output writes a single image for a single page or publishes a new folder of numbered images for multiple pages. HTML inputs follow the application's static, self-contained rule. HTML-to-PDF uses isolated WebView2 printing and PDF rasterization uses Windows.Data.Pdf.
+
 - M14 supersedes the separate .polyme project workflow. A combined file is the editable document. Restore the actual embedded versions of all three parts, with no second copy of the original uploads. Opening a standalone file changes only its matching slot. Save and Export require all three parts. Existing files on disk are untouched until the user chooses to save.
 
 - When a combined file is open, Save file offers Create a copy and Replace original. Copy is the default and requires a new destination. Replacement preserves the opened path and extension, checks for outside changes and writes atomically after confirmation.

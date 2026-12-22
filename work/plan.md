@@ -2,6 +2,83 @@
 
 ## Goal and scope
 
+### M20 — Attribute the polyglot file inspirations
+
+Add a References and inspiration section to the README with Bryl Lim's one-file, p2r3's beheader and PortalRunner's “Renaming This File Changes what it Does.” Keep the original one-file attribution and link each reference to its source.
+
+### M19 — Create a sample portfolio folder
+
+Create `outputs/portfolio-zip-test/` with `index.html`, `css/style.css` and two local JPEGs. Use a fictional portfolio and reference both a normal HTML image and a CSS background image through relative paths. Fit the existing ZIP importer and final 8 MiB limit. Verify the paths and package shape. The user will make the ZIP and test it in the app.
+
+### M18 — Import a ZIP portfolio into the HTML slot
+
+Extend the shared HTML picker used by onboarding and the editor to accept `.zip` alongside `.html` and `.htm`. Use `index.html` at the archive root or inside a single enclosing folder. Load its linked local stylesheets, embed referenced images from markup and CSS, and store the result in the existing HTML slot as a static, self-contained UTF-8 page.
+
+- Resolve asset paths relative to the entry page or its stylesheet. Preserve layout, CSS and common JPEG, PNG, GIF and WebP images. Report missing resources, unsupported active content and external references with actionable errors. Same-page anchors remain supported.
+- Validate the ZIP and bound compressed size, expanded size, entry count and final HTML size. Read entries in memory. Reject unsafe archive names, links and unexpected content. Apply the existing static HTML validation and 8 MiB embedded HTML limit. Cancel or failure preserves the current slots and onboarding step.
+- Verify the shared picker, supported and rejected bundles, standalone HTML behavior, ZIP-to-combined round trip and Windows release. Native window and viewer checks remain manual. Keep the advertisement local and outside the application branch.
+
+### M17 — PolyMe motion ad
+
+Render the approved 15-second ad as a horizontal 1920 × 1080 MP4 at `outputs/PolyMe-15s-ad.mp4`. Use PolyMe's visual identity, playful purple motion graphics, a recorded or synthesized voice-over of the supplied lines and subtle synchronized sound effects. The five beats show the picture, résumé and website, merge into one file, show the three views, demonstrate Change format, and end on the PolyMe logo. Keep intermediate files under work. Verify the video and audio streams, running time and representative frames before delivery.
+
+### M16 — Convert standalone files through Change format
+
+Let Change format recognize both intact combined PolyMe exports and ordinary JPEG, PDF and HTML input. For standalone inputs, convert to valid content in either other format and save a new output. Existing combined exports retain the same-byte copy or confirmed rename behavior. The open editor session is independent of Change format.
+
+- JPG converts to a one-page image PDF or a self-contained HTML page. PDF converts to JPEG images or a self-contained HTML page containing its pages in order. Self-contained, static HTML converts to a rendered PDF or JPEG output. Use the existing project rules for offline HTML. JPEG output produces one file for one page and one JPG per page in a new folder for multi-page documents.
+- Enforce accurate content detection and output extensions, bounded render time, page counts and output sizes, cancellation/error handling, no-clobber writes and source revalidation. Reject standalone replacement, active/external HTML and damaged claimed combined exports. HTML rendering is isolated from the editor and cannot execute supplied scripts, invoke app commands or access external resources.
+- Use local Windows renderers and avoid new external runtime requirements. Automated verification should examine output formats and pages, test rejection and failure paths, and exercise combined-file compatibility. Keep manual GUI and native WebView2 validation with the user. Build and verify the Windows executable locally.
+
+### M15F4 — Set the welcome screen to 1.5 seconds
+
+Set the welcome screen to 1.5 seconds and keep the overview at two seconds. Verify both timing boundaries and rebuild the Windows executable.
+
+### M15F3 — Shorten the welcome screen to 1.8 seconds
+
+Set the welcome screen to 1.8 seconds and keep the overview at two seconds. Verify both timing boundaries and rebuild the Windows executable.
+
+### M15F2 — Set the intro to two seconds per screen
+
+The user requested two seconds each for the welcome and overview screens, four seconds total. This supersedes the M15F duration. Preserve the existing heading animation and file flow. Verify both timing boundaries and rebuild the Windows executable.
+
+### M15F — Shorten the intro
+
+The user requested 1.5 seconds each for the welcome and overview screens, three seconds total. Preserve the heading animation, reduced-motion preference and existing file-picker behavior. Verify both timing boundaries and rebuild the Windows executable.
+
+### M15S — Playful overview illustrations
+
+Replace the overview's scattered JPG, PDF and HTML positions with one balanced group above the message. Increase the three illustrations, tilt them slightly in different directions and add a few decorative sparkles. Keep the labels legible, the group inside narrow windows and the visuals clear of the heading. Preserve the rest of the onboarding design and flow. Verify production styles, onboarding checks and the Windows release.
+
+### M15D — Playful lesson-style onboarding
+
+Give onboarding a distinct PolyMe design with rounded cards, raised buttons, larger file illustrations and readable file-selection progress. Keep the purple palette and Gaegu. Reuse PolyMe's file art around the overview message and on the matching picker screens. Show progress through the three picks, advancing only after accepted files. Keep the first-run routes, copy, three-second intro, reduced-motion support and automatic progression. Verify accessible controls, progress wiring, existing behavior and the Windows release.
+
+### M15T — Slow and animate the intro
+
+Keep the welcome and overview visible for three seconds each. Animate the heading once as each of these two screens appears, with a brief fade and small upward movement. Respect system reduced-motion preference. Keep the file screens gated on successful imports and preserve the other onboarding behavior. Verify both three-second transitions, the animation wiring and the Windows release.
+
+### M15G — Try Gaegu in onboarding
+
+Use the Gaegu typeface by JIKJI SOFT on the onboarding screens. Bundle the font and its notice locally so it renders in the offline Windows app. Preserve screen layout, copy, timing, controls, editor typography and existing font fallbacks. Verify the production font assets and rebuilt executable.
+
+### M15A — Automatic onboarding progression
+
+Remove Back, Next and the separate Open editor button from onboarding. After Yes, show the welcome for one second, then the overview for one second, then the JPG picker. Progress from JPG to PDF to HTML and into the editor only when the required source for the current page has imported successfully. Canceled or rejected picks keep the user on the same page with the existing feedback. No still opens the editor immediately. Honor existing saved onboarding decisions and record new skips or completion as before. Verify timing, all file transitions, errors and the Windows release.
+
+### M15R — Swap onboarding answers
+
+The user requested that **Yes** start onboarding and **No** skip to the editor when asked “Is this your first time?” This supersedes M15's original answer routing. Keep the rest of the flow and recorded onboarding decisions. Verify both routes and rebuild the local Windows executable.
+
+### M15 — First-run onboarding
+
+The user approved implementation of a short, purple onboarding sequence before the Windows editor. The first screen asks “Is this your first time?” The requested routing is **No** to start onboarding and **Yes** to open the editor.
+
+- Show “Hi, welcome to PolyMe!” on its own screen. The next screen reads “Your photo, résumé, and portfolio in one file.” with JPG, PDF, and HTML icons arranged around the message.
+- Show “Let’s get started!” with the JPG picker, then separate PDF and HTML picker screens. Keep copy to one short line per screen. Display the selected filename and permit progression only after the existing importer accepts it.
+- Back navigation preserves imported selections. Cancellation and validation errors stay on the current screen, with actionable errors visible. Open editor carries the selected JPG, PDF, and HTML into the workspace for review. Skip and finish are remembered in the local app profile for future launches.
+- Reuse the existing native pickers and validation. Verify both opening routes, complete import, back, cancellation, rejection, persistence, the frontend build, and the Windows release. Publish the updated local `outputs/PolyMe.exe`. Native interface and viewer checks remain with the user.
+
 ### M14 — Open and save combined files directly
 
 Replace the .polyme project workflow with direct access to HTML, PDF and JPEG. The user wants to open a previously exported file and replace only one part, such as HTML, without re-uploading the others.
