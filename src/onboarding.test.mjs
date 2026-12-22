@@ -18,7 +18,7 @@ function profile() {
 }
 
 function reachJpeg(flow) {
-  flow.answer(false);
+  flow.answer(true);
   assert.equal(flow.step, "welcome");
   flow.next();
   assert.equal(flow.step, "overview");
@@ -26,16 +26,17 @@ function reachJpeg(flow) {
   assert.equal(flow.step, "jpeg");
 }
 
-test("Yes skips and remembers the decision", () => {
+test("No skips and remembers the decision", () => {
   const storage = profile();
   const flow = new Onboarding(storage, async () => null, () => {}, () => {});
   assert.equal(flow.step, "question");
-  flow.answer(true);
+  flow.answer(false);
   assert.equal(flow.step, "editor");
+  assert.equal(storage.getItem("polyme.onboarding.v1"), "skip");
   assert.equal(new Onboarding(storage).step, "editor");
 });
 
-test("No follows the required steps, preserves selections and finishes with all sources", async () => {
+test("Yes follows the required steps, preserves selections and finishes with all sources", async () => {
   const storage = profile();
   let session = { jpeg: null, pdf: null, html: null };
   let calls = 0;
@@ -45,6 +46,7 @@ test("No follows the required steps, preserves selections and finishes with all 
     return session;
   }, (snapshot) => { session = snapshot; }, () => {});
   reachJpeg(flow);
+  assert.equal(storage.getItem("polyme.onboarding.v1"), null);
   flow.next();
   assert.equal(flow.step, "jpeg");
   await flow.choose();
@@ -64,6 +66,7 @@ test("No follows the required steps, preserves selections and finishes with all 
   assert.equal(flow.step, "editor");
   assert.deepEqual(session, { jpeg: "file.jpeg", pdf: "file.pdf", html: "file.html" });
   assert.equal(calls, 3);
+  assert.equal(storage.getItem("polyme.onboarding.v1"), "finish");
   assert.equal(new Onboarding(storage).step, "editor");
 });
 
@@ -100,7 +103,7 @@ test("unavailable storage does not block entry", () => {
     setItem() { throw new Error("Unavailable"); },
   };
   const flow = new Onboarding(unavailable, async () => null, () => {}, () => {});
-  flow.answer(true);
+  flow.answer(false);
   assert.equal(flow.step, "editor");
 });
 

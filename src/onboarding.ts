@@ -39,8 +39,8 @@ export class Onboarding<T extends Record<Slot, string | null>> {
 
   answer(firstTime: boolean): void {
     if (this.pending || this.step !== "question") return;
-    if (firstTime) this.enterEditor("skip");
-    else this.go("welcome");
+    if (firstTime) this.go("welcome");
+    else this.enterEditor("skip");
   }
 
   next(): void {
