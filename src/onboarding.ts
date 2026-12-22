@@ -43,8 +43,8 @@ export class Onboarding<T extends Record<Slot, string | null>> {
       this.go("welcome");
       this.schedule(() => {
         this.go("overview");
-        this.schedule(() => this.go("jpeg"), 3000);
-      }, 3000);
+        this.schedule(() => this.go("jpeg"), 1500);
+      }, 1500);
     } else {
       this.enterEditor("skip");
     }
