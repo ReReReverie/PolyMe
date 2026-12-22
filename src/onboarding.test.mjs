@@ -38,11 +38,11 @@ function clock() {
 function reachJpeg(flow, time) {
   flow.answer(true);
   assert.equal(flow.step, "welcome");
-  time.advance(999);
+  time.advance(2999);
   assert.equal(flow.step, "welcome");
   time.advance(1);
   assert.equal(flow.step, "overview");
-  time.advance(999);
+  time.advance(2999);
   assert.equal(flow.step, "overview");
   time.advance(1);
   assert.equal(flow.step, "jpeg");
@@ -133,6 +133,15 @@ test("unavailable storage does not block entry", () => {
   const flow = new Onboarding(unavailable, async () => null, () => {}, () => {});
   flow.answer(false);
   assert.equal(flow.step, "editor");
+});
+
+test("intro motion is scoped to changed intro headings and respects reduced motion", async () => {
+  const entry = await readFile(new URL("./main.ts", import.meta.url), "utf8");
+  assert.match(entry, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
+  assert.match(entry, /if \(changed\) \{\s*introAnimation\?\.cancel\(\);[\s\S]*?if \(\(step === "welcome" \|\| step === "overview"\) && !reducedMotion\.matches\) \{\s*introAnimation = onboardingTitle\.animate\(/);
+  assert.match(entry, /opacity: 0\.65, transform: "translateY\(5px\)"/);
+  assert.match(entry, /duration: 300, easing: "ease-out"/);
+  assert.match(entry, /if \(reducedMotion\.matches\) introAnimation\?\.cancel\(\)/);
 });
 
 test("built markup has no manual onboarding navigation and uses native imports", async () => {

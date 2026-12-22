@@ -108,6 +108,11 @@ const onboardingError = element<HTMLElement>("#onboarding-error");
 const onboardingNo = element<HTMLButtonElement>("#onboarding-no");
 const onboardingYes = element<HTMLButtonElement>("#onboarding-yes");
 const onboardingChoose = element<HTMLButtonElement>("#onboarding-choose");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let introAnimation: Animation | null = null;
+reducedMotion.addEventListener("change", () => {
+  if (reducedMotion.matches) introAnimation?.cancel();
+});
 const importCommands: Record<Slot, string> = {
   jpeg: "import_image", pdf: "import_pdf", html: "import_html",
 };
@@ -134,6 +139,16 @@ function renderOnboarding(): void {
   };
   const slot = step === "jpeg" || step === "pdf" || step === "html" ? step : null;
   onboardingTitle.textContent = titles[step];
+  if (changed) {
+    introAnimation?.cancel();
+    introAnimation = null;
+    if ((step === "welcome" || step === "overview") && !reducedMotion.matches) {
+      introAnimation = onboardingTitle.animate(
+        [{ opacity: 0.65, transform: "translateY(5px)" }, { opacity: 1, transform: "translateY(0)" }],
+        { duration: 300, easing: "ease-out" },
+      );
+    }
+  }
   onboardingPanel.classList.toggle("show-overview", step === "overview");
   element<HTMLElement>("#onboarding-art").hidden = step !== "overview";
   onboardingError.textContent = error;
