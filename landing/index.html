@@ -47,84 +47,102 @@
     </section>
     <section id="demo" class="demo-section" aria-labelledby="demo-title">
       <div class="container demo-layout">
-        <div class="demo-copy">
+        <div class="demo-intro">
           <p class="eyebrow">INTERACTIVE DEMO</p>
           <h2 id="demo-title">Make a PolyMe file.</h2>
-          <p>Follow the editor from choosing three sources to saving one file. Then explore how its extension selects the viewer.</p>
-          <p class="muted">This walkthrough uses sample files only. No files are chosen, uploaded or converted.</p>
-          <noscript>
-            <ol>
-              <li>Choose JPEG for the photo.</li>
-              <li>Choose PDF for the résumé.</li>
-              <li>Choose HTML for the offline page.</li>
-              <li>Select JPEG, PDF or HTML under Export format.</li>
-              <li>Select Export file and save the name in Save As.</li>
-              <li>The intact file contains all three parts. Its suffix selects the viewer, which reads its part.</li>
-            </ol>
-          </noscript>
+          <p>Explore three sources, one export and three views. This sample tour stays on this page and never accesses your files.</p>
         </div>
+        <noscript>
+          <ol class="demo-transcript">
+            <li>Choose JPEG and pick the sample photo.</li>
+            <li>Choose PDF and pick the static résumé.</li>
+            <li>Choose HTML and pick the self-contained page.</li>
+            <li>Choose an Export format, then select Export file.</li>
+            <li>Review the filename in Save As and save the combined file.</li>
+            <li>Use Change format to create a copy with a different suffix. The viewer reads its own part; all three contents stay in the combined file.</li>
+          </ol>
+        </noscript>
         <div class="demo-card" id="walkthrough" hidden>
-          <div class="walkthrough-body">
+          <div class="tour-header">
             <p class="step-count" id="step-count"></p>
-            <h3 id="step-title" tabindex="-1"></h3>
-            <p id="step-description"></p>
-            <ul class="source-list" aria-label="Sample sources">
-              <li>JPEG <span id="source-jpeg">Waiting</span></li>
-              <li>PDF <span id="source-pdf">Waiting</span></li>
-              <li>HTML <span id="source-html">Waiting</span></li>
-            </ul>
-            <div id="format-control" hidden>
-              <label for="export-format">Export format</label>
-              <select id="export-format">
-                <option value="jpg">JPEG (.jpg)</option>
-                <option value="pdf">PDF (.pdf)</option>
-                <option value="html">HTML (.html)</option>
-              </select>
-            </div>
-            <div id="save-preview" hidden>
-              <p class="sample-label">SAVE AS · SAMPLE</p>
-              <p class="filename">portfolio<span class="sample-extension"></span></p>
+            <div class="tour-progress" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i>
             </div>
           </div>
-          <div id="final-preview" hidden>
-          <div class="demo-toolbar">
-            <span class="filename">portfolio<span id="extension">.jpg</span></span>
-            <div class="tabs" role="tablist" aria-label="File format">
-              <button type="button" role="tab" id="tab-jpg" aria-controls="panel-jpg" aria-selected="true" data-format="jpg">JPG</button>
-              <button type="button" role="tab" id="tab-pdf" aria-controls="panel-pdf" aria-selected="false" tabindex="-1" data-format="pdf">PDF</button>
-              <button type="button" role="tab" id="tab-html" aria-controls="panel-html" aria-selected="false" tabindex="-1" data-format="html">HTML</button>
+          <div class="tour-stage" id="tour-stage">
+            <div class="tour-visual" id="source-visual"></div>
+            <div class="export-visual" id="export-visual" hidden>
+              <div class="export-inputs" aria-label="Three sample inputs">
+                <span>JPG</span><span>PDF</span><span>HTML</span>
+              </div>
+              <span class="export-arrow" aria-hidden="true">→</span>
+              <div class="export-output"><span class="sample-label">COMBINED FILE</span><strong>portfolio<span class="sample-extension"></span></strong></div>
+              <div id="format-control">
+                <label for="export-format">Export format</label>
+                <select id="export-format">
+                  <option value="jpg">JPEG (.jpg)</option>
+                  <option value="pdf">PDF (.pdf)</option>
+                  <option value="html">HTML (.html)</option>
+                </select>
+              </div>
+            </div>
+            <div class="save-visual" id="save-preview" hidden>
+              <div class="save-sheet">
+                <p class="sample-label">SAVE AS</p>
+                <p class="save-name">portfolio<span class="sample-extension"></span></p>
+                <p>One file containing all three sources</p>
+              </div>
+            </div>
+            <div id="final-preview" hidden>
+              <div class="demo-toolbar">
+                <span class="filename">portfolio<span id="extension">.jpg</span></span>
+                <div class="format-picker">
+                  <span>Change format</span>
+                  <div class="tabs" role="tablist" aria-label="Change format">
+                  <button type="button" role="tab" id="tab-jpg" aria-controls="panel-jpg" aria-selected="true" data-format="jpg">JPG</button>
+                  <button type="button" role="tab" id="tab-pdf" aria-controls="panel-pdf" aria-selected="false" tabindex="-1" data-format="pdf">PDF</button>
+                  <button type="button" role="tab" id="tab-html" aria-controls="panel-html" aria-selected="false" tabindex="-1" data-format="html">HTML</button>
+                  </div>
+                </div>
+              </div>
+              <div class="preview">
+                <div id="panel-jpg" role="tabpanel" aria-labelledby="tab-jpg" tabindex="0">
+                  <img class="demo-photo" src="/assets/coastal-retreat.jpg" alt="A coastal retreat overlooking the water" width="800" height="533">
+                </div>
+                <div id="panel-pdf" role="tabpanel" aria-labelledby="tab-pdf" tabindex="0" hidden>
+                  <article class="resume">
+                    <p class="sample-label">SAMPLE RÉSUMÉ</p>
+                    <h3>Alex Morgan</h3>
+                    <p class="resume-role">Architectural photographer</p>
+                    <hr>
+                    <h4>Experience</h4>
+                    <p>Independent photographer · 2021–present</p>
+                    <h4>Skills</h4>
+                    <p>Architecture, landscape, image editing</p>
+                  </article>
+                </div>
+                <div id="panel-html" role="tabpanel" aria-labelledby="tab-html" tabindex="0" hidden>
+                  <article class="web-preview">
+                    <div class="web-nav"><strong>Alex Morgan</strong><span>Portfolio</span></div>
+                    <img src="/assets/coastal-retreat.jpg" alt="Coastal architecture portfolio project" width="800" height="533">
+                    <h3>Spaces by the sea</h3>
+                    <p>A study of coastal architecture and light.</p>
+                  </article>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="preview">
-            <div id="panel-jpg" role="tabpanel" aria-labelledby="tab-jpg" tabindex="0">
-              <img class="demo-photo" src="/assets/coastal-retreat.jpg" alt="A coastal retreat overlooking the water" width="800" height="533">
+          <div class="tour-caption">
+            <div>
+              <h3 id="step-title"></h3>
+              <p id="step-description"></p>
             </div>
-            <div id="panel-pdf" role="tabpanel" aria-labelledby="tab-pdf" tabindex="0" hidden>
-              <article class="resume">
-                <p class="sample-label">SAMPLE RÉSUMÉ</p>
-                <h3>Alex Morgan</h3>
-                <p class="resume-role">Architectural photographer</p>
-                <hr>
-                <h4>Experience</h4>
-                <p>Independent photographer · 2021–present</p>
-                <h4>Skills</h4>
-                <p>Architecture, landscape, image editing</p>
-              </article>
-            </div>
-            <div id="panel-html" role="tabpanel" aria-labelledby="tab-html" tabindex="0" hidden>
-              <article class="web-preview">
-                <div class="web-nav"><strong>Alex Morgan</strong><span>Portfolio</span></div>
-                <img src="/assets/coastal-retreat.jpg" alt="Coastal architecture portfolio project" width="800" height="533">
-                <h3>Spaces by the sea</h3>
-                <p>A study of coastal architecture and light.</p>
-              </article>
+            <div class="walkthrough-actions">
+              <button type="button" id="previous-step">Back</button>
+              <button type="button" id="next-step" class="button"></button>
             </div>
           </div>
-          </div>
-          <div class="walkthrough-actions">
-            <button type="button" id="previous-step">Previous</button>
-            <button type="button" id="next-step" class="button"></button>
-          </div>
+          <p class="visually-hidden" id="tour-status" role="status" aria-live="polite"></p>
         </div>
       </div>
     </section>
