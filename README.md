@@ -6,7 +6,7 @@ PolyMe is an offline Windows editor for combining an independent JPEG, PDF and H
 
 - Bryl Lim’s [one-file](https://github.com/bryllim/one-file) directly inspired PolyMe.
 - p2r3’s [beheader](https://github.com/p2r3/beheader) is a reference for polyglot files.
-- PortalRunner’s [Renaming This File Changes what it Does](https://www.youtube.com/watch?v=o7qx-wgl3jo) is a reference for changing file views by renaming.
+- PortalRunner’s [Renaming This File Changes what it Does](https://www.youtube.com/watch?v=o7qx-wgl3jo) helped me understand how several formats can coexist in one file, with each viewer reading the parts it understands.
 
 ## Run
 
