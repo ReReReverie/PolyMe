@@ -191,3 +191,25 @@ h2 { font-size: clamp(2rem, 3.6vw, 3rem); margin-bottom: 1rem; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+.walkthrough-body { padding: clamp(1rem, 3vw, 1.75rem); }
+.step-count { color: var(--deep); font-size: .8rem; font-weight: 750; margin-bottom: .5rem; }
+#step-title { font-size: 1.55rem; line-height: 1.2; margin-bottom: .6rem; }
+#step-title:focus { outline: none; }
+#step-title:focus-visible { outline: 3px solid var(--purple); outline-offset: 4px; }
+.source-list { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .4rem; }
+.source-list li { display: flex; justify-content: space-between; gap: .5rem; padding: .4rem .7rem; background: var(--wash); border-radius: 8px; font-weight: 650; }
+.source-list span { font-size: .85rem; color: var(--muted); font-weight: 500; }
+#format-control, #save-preview { margin-top: 1rem; }
+#format-control label { display: block; font-weight: 700; margin-bottom: .3rem; }
+#export-format { font: inherit; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 8px; padding: .45rem .7rem; max-width: 100%; }
+#save-preview .filename { margin-bottom: 0; }
+.sample-extension { color: var(--purple); }
+.walkthrough-actions { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: 1rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.walkthrough-actions button { font: inherit; font-weight: 700; cursor: pointer; }
+#previous-step { background: transparent; color: var(--deep); border: 1px solid var(--line); border-radius: 10px; padding: .65rem .9rem; }
+#previous-step:disabled { opacity: .5; cursor: default; }
+@media (max-width: 380px) {
+  .walkthrough-actions { align-items: stretch; }
+  .walkthrough-actions button { flex: 1 1 auto; justify-content: center; }
+}

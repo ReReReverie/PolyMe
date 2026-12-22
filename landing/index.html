@@ -46,11 +46,44 @@
       <div class="container demo-layout">
         <div class="demo-copy">
           <p class="eyebrow"><span class="dot"></span> INTERACTIVE DEMO</p>
-          <h2 id="demo-title">One file, three views.</h2>
-          <p>Switch the extension to see the same sample portfolio as a photo, a résumé or a webpage.</p>
-          <p class="muted">This demo uses a fixed sample. No files are uploaded.</p>
+          <h2 id="demo-title">Make a PolyMe file.</h2>
+          <p>Follow the editor from choosing three sources to saving one file. Then explore how its extension selects the viewer.</p>
+          <p class="muted">This walkthrough uses sample files only. No files are chosen, uploaded or converted.</p>
+          <noscript>
+            <ol>
+              <li>Choose JPEG for the photo.</li>
+              <li>Choose PDF for the résumé.</li>
+              <li>Choose HTML for the offline page.</li>
+              <li>Select JPEG, PDF or HTML under Export format.</li>
+              <li>Select Export file and save the name in Save As.</li>
+              <li>The intact file contains all three parts. Its suffix selects the viewer, which reads its part.</li>
+            </ol>
+          </noscript>
         </div>
-        <div class="demo-card">
+        <div class="demo-card" id="walkthrough" hidden>
+          <div class="walkthrough-body">
+            <p class="step-count" id="step-count"></p>
+            <h3 id="step-title" tabindex="-1"></h3>
+            <p id="step-description"></p>
+            <ul class="source-list" aria-label="Sample sources">
+              <li>JPEG <span id="source-jpeg">Waiting</span></li>
+              <li>PDF <span id="source-pdf">Waiting</span></li>
+              <li>HTML <span id="source-html">Waiting</span></li>
+            </ul>
+            <div id="format-control" hidden>
+              <label for="export-format">Export format</label>
+              <select id="export-format">
+                <option value="jpg">JPEG (.jpg)</option>
+                <option value="pdf">PDF (.pdf)</option>
+                <option value="html">HTML (.html)</option>
+              </select>
+            </div>
+            <div id="save-preview" hidden>
+              <p class="sample-label">SAVE AS · SAMPLE</p>
+              <p class="filename">portfolio<span class="sample-extension"></span></p>
+            </div>
+          </div>
+          <div id="final-preview" hidden>
           <div class="demo-toolbar">
             <span class="filename">portfolio<span id="extension">.jpg</span></span>
             <div class="tabs" role="tablist" aria-label="File format">
@@ -83,6 +116,11 @@
                 <p>A study of coastal architecture and light.</p>
               </article>
             </div>
+          </div>
+          </div>
+          <div class="walkthrough-actions">
+            <button type="button" id="previous-step">Previous</button>
+            <button type="button" id="next-step" class="button"></button>
           </div>
         </div>
       </div>
