@@ -119,7 +119,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .brand p, .file-size, .hint, .privacy, .muted { font-size: 12px; }
 .mark { width: 37px; height: 37px; flex: none; }
 .workspace-actions { gap: 8px; flex-wrap: wrap; }
-#editor { flex: 1; display: flex; flex-direction: column; }
+/* Let the workspace grow in main's flex layout while retaining fieldset disabling. */
+#editor { display: contents; }
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(315px, 1fr);
