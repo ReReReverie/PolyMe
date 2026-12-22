@@ -22,6 +22,13 @@ npm run tauri -- build --no-bundle
 
 The release executable is at `src-tauri/target/release/polyme.exe`.
 
+## How one file holds three formats
+A polyglot file arranges its bytes so different viewers can recognize and read their own format. PolyMe keeps the JPEG structure intact, stores the HTML in variable-length JPEG comment segments, and appends the PDF data with an adjusted index. Changing the extension tells Windows which viewer to open. The file’s bytes stay the same.
+
+ZIP readers typically look near the end of the file for an index that points to the archive’s contents. That’s why a ZIP can sometimes be appended after another file’s data and still open as an archive. PolyMe currently imports portfolio ZIPs by embedding their HTML, CSS, and images into a self-contained offline page. ZIP format specification
+
+The 240-byte figure is worth clarifying before adding it. PolyMe uses variable-length segments, and beheader describes roughly 200 bytes of extra data for its own layout.
+
 ## Tutorial
 
 Open PolyMe and select **Tutorial** in the top menu bar. Use **Next** and **Back** to move through the highlighted controls. Select **Finish**, **Close**, or press Escape to exit. You can start the tutorial again at any time. The tutorial leaves the current files unchanged.
