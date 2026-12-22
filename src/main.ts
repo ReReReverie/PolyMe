@@ -104,20 +104,17 @@ let pickerWasPending = false;
 const onboardingPanel = element<HTMLElement>("#onboarding");
 const workspaceShell = element<HTMLElement>("#workspace-shell");
 const onboardingTitle = element<HTMLElement>("#onboarding-title");
-const onboardingFile = element<HTMLElement>("#onboarding-file");
 const onboardingError = element<HTMLElement>("#onboarding-error");
-const onboardingBack = element<HTMLButtonElement>("#onboarding-back");
 const onboardingNo = element<HTMLButtonElement>("#onboarding-no");
 const onboardingYes = element<HTMLButtonElement>("#onboarding-yes");
 const onboardingChoose = element<HTMLButtonElement>("#onboarding-choose");
-const onboardingNext = element<HTMLButtonElement>("#onboarding-next");
 const importCommands: Record<Slot, string> = {
   jpeg: "import_image", pdf: "import_pdf", html: "import_html",
 };
 
 function renderOnboarding(): void {
   if (!onboarding) return;
-  const { step, pending, selected, error } = onboarding;
+  const { step, pending, error } = onboarding;
   const changed = renderedStep !== step;
   renderedStep = step;
   const enteringEditor = step === "editor";
@@ -139,17 +136,11 @@ function renderOnboarding(): void {
   onboardingTitle.textContent = titles[step];
   onboardingPanel.classList.toggle("show-overview", step === "overview");
   element<HTMLElement>("#onboarding-art").hidden = step !== "overview";
-  onboardingFile.hidden = !slot || !selected[slot];
-  onboardingFile.textContent = slot ? selected[slot] ?? "" : "";
   onboardingError.textContent = error;
-  onboardingBack.hidden = step === "question";
   onboardingNo.hidden = onboardingYes.hidden = step !== "question";
   onboardingChoose.hidden = !slot;
   onboardingChoose.textContent = slot ? `Choose ${slot === "jpeg" ? "JPG" : slot.toUpperCase()}` : "";
-  onboardingNext.hidden = step === "question";
-  onboardingNext.textContent = step === "html" ? "Open editor" : "Next";
-  onboardingNext.disabled = pending || (!!slot && !selected[slot]);
-  for (const button of [onboardingBack, onboardingNo, onboardingYes, onboardingChoose]) {
+  for (const button of [onboardingNo, onboardingYes, onboardingChoose]) {
     button.disabled = pending;
   }
   onboardingPanel.setAttribute("aria-busy", String(pending));
@@ -176,8 +167,6 @@ function startOnboarding(): void {
 
 onboardingNo.addEventListener("click", () => onboarding?.answer(false));
 onboardingYes.addEventListener("click", () => onboarding?.answer(true));
-onboardingBack.addEventListener("click", () => onboarding?.back());
-onboardingNext.addEventListener("click", () => onboarding?.next());
 onboardingChoose.addEventListener("click", () => { void onboarding?.choose(); });
 
 function selectedMode(): Mode {

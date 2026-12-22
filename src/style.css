@@ -376,8 +376,7 @@ dialog::backdrop { background: #11192380; }
 }
 .onboarding button:hover:not(:disabled) { background: #e8dcff; }
 .onboarding button:focus-visible { outline: 3px solid #ffe79b; outline-offset: 4px; }
-.onboarding-file, .onboarding-error { margin: 0; overflow-wrap: anywhere; max-width: 100%; }
-.onboarding-file { color: #e9dfff; font-weight: 600; }
+.onboarding-error { margin: 0; overflow-wrap: anywhere; max-width: 100%; }
 .onboarding-error { color: #ffe3a3; }
 .onboarding-error:empty { display: none; }
 .onboarding-art { display: flex; gap: clamp(12px, 4vw, 32px); justify-content: center; }

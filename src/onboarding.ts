@@ -13,13 +13,13 @@ export class Onboarding<T extends Record<Slot, string | null>> {
   step: Step;
   pending = false;
   error = "";
-  selected: Record<Slot, string | null> = { jpeg: null, pdf: null, html: null };
 
   constructor(
     private profile: Profile | null,
     private pick: (slot: Slot) => Promise<T | null>,
     private accept: (snapshot: T) => void,
     private changed: () => void,
+    private schedule: (callback: () => void, delay: number) => void = (callback, delay) => { setTimeout(callback, delay); },
   ) {
     let decision: string | null = null;
     try { decision = profile?.getItem(profileKey) ?? null; } catch { /* Storage may be unavailable. */ }
@@ -39,28 +39,15 @@ export class Onboarding<T extends Record<Slot, string | null>> {
 
   answer(firstTime: boolean): void {
     if (this.pending || this.step !== "question") return;
-    if (firstTime) this.go("welcome");
-    else this.enterEditor("skip");
-  }
-
-  next(): void {
-    if (this.pending) return;
-    switch (this.step) {
-      case "welcome": this.go("overview"); break;
-      case "overview": this.go("jpeg"); break;
-      case "jpeg": if (this.selected.jpeg) this.go("pdf"); break;
-      case "pdf": if (this.selected.pdf) this.go("html"); break;
-      case "html": if (this.selected.jpeg && this.selected.pdf && this.selected.html) this.enterEditor("finish"); break;
+    if (firstTime) {
+      this.go("welcome");
+      this.schedule(() => {
+        this.go("overview");
+        this.schedule(() => this.go("jpeg"), 1000);
+      }, 1000);
+    } else {
+      this.enterEditor("skip");
     }
-  }
-
-  back(): void {
-    if (this.pending) return;
-    const previous: Partial<Record<Step, Step>> = {
-      welcome: "question", overview: "welcome", jpeg: "overview", pdf: "jpeg", html: "pdf",
-    };
-    const step = previous[this.step];
-    if (step) this.go(step);
   }
 
   async choose(): Promise<void> {
@@ -75,9 +62,13 @@ export class Onboarding<T extends Record<Slot, string | null>> {
         this.error = "Selection canceled. Choose a file to continue.";
       } else if (!snapshot[slot]) {
         this.error = "No valid file was selected. Choose a valid file to continue.";
+      } else if ((slot !== "jpeg" && !snapshot.jpeg) || (slot === "html" && !snapshot.pdf)) {
+        this.error = "A previously selected file is missing. Close and reopen PolyMe to select your files again.";
       } else {
         this.accept(snapshot);
-        this.selected[slot] = snapshot[slot];
+        if (slot === "jpeg") this.go("pdf");
+        else if (slot === "pdf") this.go("html");
+        else this.enterEditor("finish");
       }
     } catch (error: unknown) {
       this.error = `Could not import: ${error instanceof Error ? error.message : String(error)}. Choose another file and try again.`;
