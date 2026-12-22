@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Meet PolyMe, an offline Windows app that combines a photo, résumé and website into one file.">
+  <title>PolyMe — Three views, one file</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/demo.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="PolyMe home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> PolyMe</a>
+      <nav aria-label="Main navigation">
+        <a href="#demo">Demo</a>
+        <a href="https://github.com/ReReReverie/PolyMe">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="hero container" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span> OFFLINE WINDOWS APP</p>
+        <h1 id="hero-title">Your photo, résumé, and website in one file.</h1>
+        <p class="lead">PolyMe combines your JPG, PDF and HTML into a single file you can keep and share. Create it locally on Windows, even offline.</p>
+        <div class="actions">
+          <a class="button" href="https://raw.githubusercontent.com/ReReReverie/PolyMe/main/outputs/PolyMe.exe">Download for Windows <span aria-hidden="true">↓</span></a>
+          <a class="text-link" href="#demo">Try the demo <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="file-stack">
+          <div class="back-file back-html">HTML</div>
+          <div class="back-file back-pdf">PDF</div>
+          <div class="front-file">
+            <div class="file-top"><span class="file-dot"></span><span>PolyMe file</span></div>
+            <img src="/assets/coastal-retreat.jpg" alt="" width="800" height="533">
+            <div class="file-bottom"><span>Portfolio</span><span class="format-pill">JPG</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="demo" class="demo-section" aria-labelledby="demo-title">
+      <div class="container demo-layout">
+        <div class="demo-copy">
+          <p class="eyebrow"><span class="dot"></span> INTERACTIVE DEMO</p>
+          <h2 id="demo-title">One file, three views.</h2>
+          <p>Switch the extension to see the same sample portfolio as a photo, a résumé or a webpage.</p>
+          <p class="muted">This demo uses a fixed sample. No files are uploaded.</p>
+        </div>
+        <div class="demo-card">
+          <div class="demo-toolbar">
+            <span class="filename">portfolio<span id="extension">.jpg</span></span>
+            <div class="tabs" role="tablist" aria-label="File format">
+              <button type="button" role="tab" id="tab-jpg" aria-controls="panel-jpg" aria-selected="true" data-format="jpg">JPG</button>
+              <button type="button" role="tab" id="tab-pdf" aria-controls="panel-pdf" aria-selected="false" tabindex="-1" data-format="pdf">PDF</button>
+              <button type="button" role="tab" id="tab-html" aria-controls="panel-html" aria-selected="false" tabindex="-1" data-format="html">HTML</button>
+            </div>
+          </div>
+          <div class="preview">
+            <div id="panel-jpg" role="tabpanel" aria-labelledby="tab-jpg" tabindex="0">
+              <img class="demo-photo" src="/assets/coastal-retreat.jpg" alt="A coastal retreat overlooking the water" width="800" height="533">
+            </div>
+            <div id="panel-pdf" role="tabpanel" aria-labelledby="tab-pdf" tabindex="0" hidden>
+              <article class="resume">
+                <p class="sample-label">SAMPLE RÉSUMÉ</p>
+                <h3>Alex Morgan</h3>
+                <p class="resume-role">Architectural photographer</p>
+                <hr>
+                <h4>Experience</h4>
+                <p>Independent photographer · 2021–present</p>
+                <h4>Skills</h4>
+                <p>Architecture, landscape, image editing</p>
+              </article>
+            </div>
+            <div id="panel-html" role="tabpanel" aria-labelledby="tab-html" tabindex="0" hidden>
+              <article class="web-preview">
+                <div class="web-nav"><strong>Alex Morgan</strong><span>Portfolio</span></div>
+                <img src="/assets/coastal-retreat.jpg" alt="Coastal architecture portfolio project" width="800" height="533">
+                <h3>Spaces by the sea</h3>
+                <p>A study of coastal architecture and light.</p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> PolyMe</a>
+      <nav aria-label="Footer navigation">
+        <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+        <a href="https://github.com/ReReReverie/PolyMe/issues">Contact</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
