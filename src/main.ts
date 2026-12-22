@@ -108,6 +108,12 @@ const onboardingError = element<HTMLElement>("#onboarding-error");
 const onboardingNo = element<HTMLButtonElement>("#onboarding-no");
 const onboardingYes = element<HTMLButtonElement>("#onboarding-yes");
 const onboardingChoose = element<HTMLButtonElement>("#onboarding-choose");
+const pickerArt = element<HTMLElement>("#onboarding-picker-art");
+const pickerArtUse = element<SVGUseElement>("#onboarding-art-use");
+const progress = element<HTMLElement>("#onboarding-progress");
+const progressCount = element<HTMLElement>("#onboarding-count");
+const progressItems = Array.from(progress.querySelectorAll("li"));
+const lessonArt: Record<Slot, string> = { jpeg: "photo-art", pdf: "pdf-art", html: "html-art" };
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let introAnimation: Animation | null = null;
 reducedMotion.addEventListener("change", () => {
@@ -151,6 +157,21 @@ function renderOnboarding(): void {
   }
   onboardingPanel.classList.toggle("show-overview", step === "overview");
   element<HTMLElement>("#onboarding-art").hidden = step !== "overview";
+  pickerArt.hidden = !slot;
+  progress.hidden = !slot;
+  if (slot) {
+    pickerArtUse.setAttribute("href", `#${lessonArt[slot]}`);
+    // The controller advances only after accepting each required source.
+    const accepted = sources.indexOf(slot);
+    progressCount.textContent = `${accepted} of 3 files selected`;
+    progressItems.forEach((item, index) => {
+      item.classList.toggle("accepted", index < accepted);
+      if (index === accepted) item.setAttribute("aria-current", "step");
+      else item.removeAttribute("aria-current");
+      const status = item.querySelector(".sr-only");
+      if (status) status.textContent = index < accepted ? ", accepted" : index === accepted ? ", current" : ", pending";
+    });
+  }
   onboardingError.textContent = error;
   onboardingNo.hidden = onboardingYes.hidden = step !== "question";
   onboardingChoose.hidden = !slot;

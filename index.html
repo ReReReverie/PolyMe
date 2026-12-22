@@ -41,7 +41,18 @@
         <figure><svg><use href="#pdf-art"/></svg><figcaption>PDF</figcaption></figure>
         <figure><svg><use href="#html-art"/></svg><figcaption>HTML</figcaption></figure>
       </div>
+      <div id="onboarding-picker-art" class="onboarding-picker-art" aria-hidden="true" hidden>
+        <svg viewBox="0 0 48 56"><use id="onboarding-art-use" href="#photo-art"/></svg>
+      </div>
       <h1 id="onboarding-title" tabindex="-1"></h1>
+      <div id="onboarding-progress" class="onboarding-progress" hidden>
+        <p id="onboarding-count"></p>
+        <ol aria-label="File selection progress">
+          <li><span>JPG</span><span class="sr-only"></span></li>
+          <li><span>PDF</span><span class="sr-only"></span></li>
+          <li><span>HTML</span><span class="sr-only"></span></li>
+        </ol>
+      </div>
       <p id="onboarding-error" class="onboarding-error" role="status" aria-live="polite"></p>
       <div class="onboarding-actions">
         <button id="onboarding-no" type="button" hidden>No</button>

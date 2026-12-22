@@ -162,3 +162,16 @@ test("built markup has no manual onboarding navigation and uses native imports",
   assert.match(entry, /invoke<Snapshot \| null>\(importCommands\[source\]\)/);
   assert.match(entry, /jpeg: "import_image", pdf: "import_pdf", html: "import_html"/);
 });
+
+test("lesson artwork and progress are wired to the accepted source order", async () => {
+  const markup = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+  const entry = await readFile(new URL("./main.ts", import.meta.url), "utf8");
+  assert.match(markup, /id="onboarding-picker-art"[^>]*aria-hidden="true"/);
+  assert.match(markup, /<ol aria-label="File selection progress">/);
+  assert.match(markup, /<li><span>JPG<\/span>[\s\S]*?<li><span>PDF<\/span>[\s\S]*?<li><span>HTML<\/span>/);
+  for (const id of ["photo-art", "pdf-art", "html-art"]) assert.ok(markup.includes(`id="${id}"`));
+  assert.match(entry, /jpeg: "photo-art", pdf: "pdf-art", html: "html-art"/);
+  assert.match(entry, /const accepted = sources.indexOf\(slot\)/);
+  assert.match(entry, /index < accepted/);
+  assert.match(entry, /setAttribute\("aria-current", "step"\)/);
+});
