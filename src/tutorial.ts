@@ -153,6 +153,8 @@ export function setupTutorial(): void {
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : start;
     scroll = { x: window.scrollX, y: window.scrollY };
     index = 0;
+    // Preserve the space occupied by a classic scrollbar while scrolling is locked.
+    document.documentElement.classList.toggle("tutorial-scrollbar", window.innerWidth > document.documentElement.clientWidth);
     document.documentElement.classList.add("tutorial-open");
     dialog.showModal();
     render();
@@ -173,7 +175,7 @@ export function setupTutorial(): void {
   dialog.addEventListener("close", () => {
     highlighted?.classList.remove("tutorial-target");
     highlighted = null;
-    document.documentElement.classList.remove("tutorial-open");
+    document.documentElement.classList.remove("tutorial-open", "tutorial-scrollbar");
     previousFocus?.focus({ preventScroll: true });
     window.scrollTo(scroll.x, scroll.y);
   });
