@@ -1,3 +1,4 @@
+use crate::conversion::Converted;
 use crate::ExportFormat as Format;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -21,7 +22,7 @@ impl Format {
             Some("jpg" | "jpeg") => Ok(Self::Jpeg),
             Some("pdf") => Ok(Self::Pdf),
             Some("html" | "htm") => Ok(Self::Html),
-            _ => Err("Choose a PolyMe export with a JPG, PDF or HTML extension.".into()),
+            _ => Err("Choose a JPG, PDF or HTML file.".into()),
         }
     }
 }
@@ -38,6 +39,14 @@ struct Selected {
     path: PathBuf,
     fingerprint: [u8; 32],
     format: Format,
+    kind: Kind,
+}
+
+#[derive(Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Combined,
+    Standalone,
 }
 
 #[derive(Default)]
@@ -48,6 +57,7 @@ pub struct SourceInfo {
     name: String,
     bytes: usize,
     format: Format,
+    kind: Kind,
 }
 
 fn read_regular(path: &Path) -> Result<Vec<u8>, String> {
@@ -55,9 +65,7 @@ fn read_regular(path: &Path) -> Result<Vec<u8>, String> {
         std::fs::symlink_metadata(path).map_err(|e| format!("Could not inspect source: {e}"))?;
     if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > MAX_BYTES as u64
     {
-        return Err(
-            "Choose a regular PolyMe export no larger than 256 MiB. Links are unsupported.".into(),
-        );
+        return Err("Choose a regular file no larger than 256 MiB. Links are unsupported.".into());
     }
     crate::document::read_limited(path, MAX_BYTES)
 }
@@ -97,6 +105,61 @@ fn validate(bytes: &[u8]) -> Result<(), String> {
         .is_none_or(|tail| !tail.starts_with(b"xref\n"))
     {
         return Err("Choose an intact PolyMe export with a valid embedded PDF.".into());
+    }
+    Ok(())
+}
+
+fn classify(format: Format, bytes: &[u8]) -> Result<Kind, String> {
+    if crate::export::looks_combined(bytes) {
+        validate(bytes)?;
+        return Ok(Kind::Combined);
+    }
+    if bytes.starts_with(&[0xff, 0xd8]) {
+        // A combined export starts as JPEG and contains additional views after its end marker.
+        let end = crate::document::jpeg_end(bytes)?;
+        let tail = &bytes[end..];
+        let tail = tail.strip_prefix(b"\n").unwrap_or(tail);
+        if tail.starts_with(b"%PDF-") {
+            return Err("This file may be a damaged PolyMe export. Choose an intact copy.".into());
+        }
+    }
+    match format {
+        Format::Jpeg => {
+            if bytes.len() > crate::document::MAX_JPEG {
+                return Err("Choose a JPG no larger than 12 MiB.".into());
+            }
+            crate::document::decode_jpeg(bytes)?;
+        }
+        Format::Pdf => {
+            if !bytes.starts_with(b"%PDF-") {
+                return Err("The file content does not match its PDF extension.".into());
+            }
+            crate::export::validate_pdf(bytes)?;
+        }
+        Format::Html => {
+            let text =
+                std::str::from_utf8(bytes).map_err(|_| "Save the HTML as UTF-8 and try again.")?;
+            if !text
+                .trim_start_matches('\u{feff}')
+                .trim_start()
+                .starts_with('<')
+            {
+                return Err("The file content does not match its HTML extension.".into());
+            }
+            crate::export::validate_html(bytes)?;
+        }
+    }
+    Ok(Kind::Standalone)
+}
+
+fn validate_conversion(source: &Selected, format: Format, action: Action) -> Result<(), String> {
+    if source.kind == Kind::Standalone {
+        if matches!(action, Action::Replace) {
+            return Err("Standalone conversion must create a new output.".into());
+        }
+        if source.format == format {
+            return Err("Choose a different format to convert this file.".into());
+        }
     }
     Ok(())
 }
@@ -156,6 +219,46 @@ fn copy_to(source: &Selected, path: &Path, format: Format) -> Result<(), String>
     Ok(())
 }
 
+fn save_single(source: &Selected, path: &Path, format: Format, bytes: &[u8]) -> Result<(), String> {
+    format.validate_path(path)?;
+    drop(recheck(source)?);
+    crate::document::write_new_atomic(path, bytes)
+}
+
+fn save_pages(source: &Selected, parent: &Path, pages: &[Vec<u8>]) -> Result<PathBuf, String> {
+    if pages.len() < 2 || pages.len() > 999 || pages.iter().any(Vec::is_empty) {
+        return Err("Invalid set of JPG pages.".into());
+    }
+    let stem = source
+        .path
+        .file_stem()
+        .ok_or("Invalid source filename.")?
+        .to_string_lossy();
+    let target = parent.join(format!("{stem}-pages"));
+    if target.exists() {
+        return Err("The page folder already exists. Choose a different parent folder.".into());
+    }
+    let staging = tempfile::Builder::new()
+        .prefix(".polyme-")
+        .tempdir_in(parent)
+        .map_err(|e| format!("Could not create temporary folder: {e}"))?;
+    for (index, page) in pages.iter().enumerate() {
+        crate::document::write_new_atomic(
+            &staging.path().join(format!("page-{:03}.jpg", index + 1)),
+            page,
+        )?;
+    }
+    drop(recheck(source)?);
+    if let Err(error) = rename_no_clobber(staging.path(), &target) {
+        return Err(if target.exists() {
+            "The page folder already exists. Choose a different parent folder.".into()
+        } else {
+            error
+        });
+    }
+    Ok(target)
+}
+
 #[cfg(windows)]
 fn rename_no_clobber(from: &Path, to: &Path) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
@@ -196,7 +299,7 @@ pub async fn pick_rebuild_source(app: AppHandle) -> Result<Option<SourceInfo>, S
         let Some(file) = app
             .dialog()
             .file()
-            .add_filter("PolyMe export", &["jpg", "jpeg", "pdf", "html", "htm"])
+            .add_filter("JPG, PDF or HTML", &["jpg", "jpeg", "pdf", "html", "htm"])
             .blocking_pick_file()
         else {
             return Ok(None);
@@ -204,7 +307,7 @@ pub async fn pick_rebuild_source(app: AppHandle) -> Result<Option<SourceInfo>, S
         let path = file.into_path().map_err(|e| e.to_string())?;
         let format = Format::from_path(&path)?;
         let bytes = read_regular(&path)?;
-        validate(&bytes)?;
+        let kind = classify(format, &bytes)?;
         let path = path
             .canonicalize()
             .map_err(|e| format!("Could not resolve source: {e}"))?;
@@ -217,6 +320,7 @@ pub async fn pick_rebuild_source(app: AppHandle) -> Result<Option<SourceInfo>, S
             name,
             bytes: bytes.len(),
             format,
+            kind,
         };
         *app.state::<Rebuilder>()
             .0
@@ -226,6 +330,7 @@ pub async fn pick_rebuild_source(app: AppHandle) -> Result<Option<SourceInfo>, S
                 path,
                 fingerprint: fingerprint(&bytes),
                 format,
+                kind,
             });
         Ok(Some(info))
     })
@@ -238,14 +343,68 @@ pub async fn rebuild_file(
     format: Format,
     action: Action,
 ) -> Result<Option<String>, String> {
+    let source = app
+        .state::<Rebuilder>()
+        .0
+        .lock()
+        .map_err(|_| "Cannot change the format right now. Restart PolyMe and try again.")?
+        .clone()
+        .ok_or("Choose a file first.")?;
+    validate_conversion(&source, format, action)?;
+    if source.kind == Kind::Standalone {
+        let checked = source.clone();
+        let bytes = crate::blocking(move || recheck(&checked)).await?;
+        let converted = if source.format == Format::Html {
+            let pdf = crate::html_render::render_html_pdf(&app, &bytes).await?;
+            if format == Format::Pdf {
+                Converted::Single(pdf)
+            } else {
+                crate::blocking(move || {
+                    crate::conversion::convert_without_html(Format::Pdf, format, &pdf)
+                })
+                .await?
+            }
+        } else {
+            let input_format = source.format;
+            crate::blocking(move || {
+                crate::conversion::convert_without_html(input_format, format, &bytes)
+            })
+            .await?
+        };
+        return crate::blocking(move || {
+            let path = match converted {
+                Converted::Single(bytes) => {
+                    let Some(file) = app
+                        .dialog()
+                        .file()
+                        .add_filter("Converted file", &[format.extension()])
+                        .set_file_name(copy_name(&source, format)?)
+                        .blocking_save_file()
+                    else {
+                        return Ok(None);
+                    };
+                    let path = file.into_path().map_err(|e| e.to_string())?;
+                    save_single(&source, &path, format, &bytes)?;
+                    path
+                }
+                Converted::JpegPages(pages) => {
+                    let Some(folder) = app
+                        .dialog()
+                        .file()
+                        .set_title("Choose the parent folder for JPG pages")
+                        .blocking_pick_folder()
+                    else {
+                        return Ok(None);
+                    };
+                    let parent = folder.into_path().map_err(|e| e.to_string())?;
+                    save_pages(&source, &parent, &pages)?
+                }
+            };
+            Ok(Some(display_path(&path)))
+        })
+        .await;
+    }
     crate::blocking(move || {
-        let source = app
-            .state::<Rebuilder>()
-            .0
-            .lock()
-            .map_err(|_| "Cannot change the format right now. Restart PolyMe and try again.")?
-            .clone()
-            .ok_or("Choose a PolyMe export first.")?;
         let result = match action {
             Action::Copy => {
                 let name = copy_name(&source, format)?;
@@ -321,6 +480,7 @@ mod tests {
             path,
             fingerprint: fingerprint(bytes),
             format,
+            kind: Kind::Combined,
         }
     }
 
@@ -330,6 +490,7 @@ mod tests {
             path: PathBuf::from("report.v2.pdf"),
             fingerprint: [0; 32],
             format: Format::Pdf,
+            kind: Kind::Combined,
         };
         assert_eq!(copy_name(&source, Format::Jpeg).unwrap(), "report.v2.jpg");
         assert_eq!(copy_name(&source, Format::Html).unwrap(), "report.v2.html");
@@ -353,6 +514,71 @@ mod tests {
         let mut damaged = bytes.clone();
         damaged[0] = b'?';
         assert!(validate(&damaged).is_err());
+    }
+
+    #[test]
+    fn classifies_standalone_and_rejects_mismatches_and_damaged_exports() {
+        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
+        assert!(classify(Format::Jpeg, &jpeg) == Ok(Kind::Standalone));
+        let mut padded = jpeg.clone();
+        padded.extend_from_slice(b"\0\0metadata");
+        assert!(classify(Format::Jpeg, &padded) == Ok(Kind::Standalone));
+        let mut damaged_tail = jpeg.clone();
+        damaged_tail.extend_from_slice(b"\n%PDF-1.7");
+        assert!(classify(Format::Jpeg, &damaged_tail).is_err());
+        assert!(classify(Format::Html, b"<!doctype html><p>Example</p>") == Ok(Kind::Standalone));
+        assert!(classify(Format::Pdf, &jpeg).is_err());
+        assert!(classify(Format::Html, &jpeg).is_err());
+        assert!(classify(Format::Jpeg, b"not a JPEG").is_err());
+        let bytes = combined();
+        assert!(classify(Format::Html, &bytes) == Ok(Kind::Combined));
+        assert!(classify(Format::Jpeg, &bytes[..bytes.len() / 2]).is_err());
+        assert!(classify(Format::Html, b"<script>bad()</script>").is_err());
+    }
+
+    #[test]
+    fn standalone_requires_a_different_format_and_new_output() {
+        let source = Selected {
+            path: PathBuf::from("example.jpg"),
+            fingerprint: [0; 32],
+            format: Format::Jpeg,
+            kind: Kind::Standalone,
+        };
+        assert!(validate_conversion(&source, Format::Jpeg, Action::Copy).is_err());
+        assert!(validate_conversion(&source, Format::Pdf, Action::Replace).is_err());
+        assert!(validate_conversion(&source, Format::Pdf, Action::Copy).is_ok());
+    }
+
+    #[test]
+    fn single_output_refuses_invalid_names_collisions_and_stale_sources() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut source = selected(dir.path().join("original.jpg"), b"original", Format::Jpeg);
+        source.kind = Kind::Standalone;
+        let path = dir.path().join("result.pdf");
+        assert!(save_single(&source, &dir.path().join("result.jpg"), Format::Pdf, b"pdf").is_err());
+        save_single(&source, &path, Format::Pdf, b"pdf").unwrap();
+        assert!(save_single(&source, &path, Format::Pdf, b"other").is_err());
+        std::fs::write(&source.path, b"changed").unwrap();
+        assert!(save_single(&source, &dir.path().join("other.pdf"), Format::Pdf, b"pdf").is_err());
+        assert_eq!(std::fs::read(path).unwrap(), b"pdf");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn page_folders_are_published_without_overwriting() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut source = selected(dir.path().join("report.pdf"), b"original", Format::Pdf);
+        source.kind = Kind::Standalone;
+        let pages = vec![b"one".to_vec(), b"two".to_vec()];
+        let target = save_pages(&source, dir.path(), &pages).unwrap();
+        assert_eq!(target, dir.path().join("report-pages"));
+        assert_eq!(std::fs::read(target.join("page-002.jpg")).unwrap(), b"two");
+        assert!(save_pages(&source, dir.path(), &pages).is_err());
+        std::fs::write(&source.path, b"changed").unwrap();
+        let other = dir.path().join("other");
+        std::fs::create_dir(&other).unwrap();
+        assert!(save_pages(&source, &other, &pages).is_err());
+        assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
     }
 
     #[test]

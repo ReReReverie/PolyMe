@@ -7,12 +7,12 @@ interface Step {
 const steps: Step[] = [
   {
     title: "Change format",
-    text: "Choose Change format, select an intact PolyMe file, then choose a format. For example, report.pdf can become report.jpg. The photo, PDF and web page stay together in one file.",
+    text: "Choose Change format and select a JPG, PDF or HTML file. Combined PolyMe files keep all three views. Standalone files are converted to the chosen format.",
     target: "#rebuild",
   },
   {
-    title: "Copy or rename",
-    text: "Create a copy is the default. It keeps the original and lets you choose a destination. Replace original asks for confirmation before renaming in the same folder. Avoid saving the file in a text editor.",
+    title: "Save the result",
+    text: "Create a copy keeps a combined file unchanged. Replace original asks for confirmation before renaming it. Standalone conversion preserves the original. Multi-page JPG output goes into a new folder.",
     target: "#rebuild",
   },
   {

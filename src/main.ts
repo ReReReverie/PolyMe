@@ -12,6 +12,7 @@ interface RebuildSource {
   name: string;
   bytes: number;
   format: Source;
+  kind: "combined" | "standalone";
 }
 type Mode = "preserve" | "optimize" | "custom";
 
@@ -436,6 +437,7 @@ function message(value: string, error = false): void {
 }
 
 function rebuildAction(): RebuildAction {
+  if (rebuildSource?.kind === "standalone") return "copy";
   return rebuildActions.find((input) => input.checked)?.value === "replace" ? "replace" : "copy";
 }
 
@@ -446,18 +448,20 @@ function rebuildMessage(value: string, error = false): void {
 
 function updateRebuild(): void {
   const action = rebuildAction();
+  const standalone = rebuildSource?.kind === "standalone";
   const format = rebuildFormat.value as Source;
   const sameFormat = rebuildSource?.format === format;
   const extensions: Record<Source, string> = { jpeg: ".jpg", pdf: ".pdf", html: ".html" };
   const stem = rebuildSource?.name.replace(/\.[^.]*$/, "") ?? "";
   element<HTMLElement>("#rebuild-name-label").textContent = action === "copy" ? "Suggested name" : "New name";
-  element<HTMLElement>("#rebuild-new-name").textContent = stem + (action === "copy" && sameFormat ? "-copy" : "") + extensions[format];
+  element<HTMLElement>("#rebuild-new-name").textContent = standalone && format === "jpeg" ? `${stem}.jpg or ${stem}-pages folder` : stem + (action === "copy" && sameFormat ? "-copy" : "") + extensions[format];
   rebuildFields.disabled = rebuildPending;
   rebuildCancel.disabled = rebuildPending;
   rebuildSubmit.disabled = rebuildPending || !rebuildSource || (action === "replace" && sameFormat);
-  rebuildSubmit.textContent = rebuildPending ? "Working…" : action === "copy" ? "Create copy" : "Replace original";
+  rebuildSubmit.textContent = rebuildPending ? "Working…" : standalone ? "Convert" : action === "copy" ? "Create copy" : "Replace original";
   if (!rebuildPending) {
-    rebuildMessage(action === "replace" && sameFormat
+    rebuildMessage(standalone ? (format === "jpeg" ? "For multiple pages, choose a parent folder for the new JPG folder." : "The converted file will be saved as a new output.")
+      : action === "replace" && sameFormat
       ? "Choose a different format to replace the original."
       : action === "replace"
         ? "The original filename will change. You will be asked to confirm."
@@ -470,6 +474,14 @@ function showRebuild(source: RebuildSource): void {
   element<HTMLElement>("#rebuild-name").textContent = source.name;
   element<HTMLElement>("#rebuild-size").textContent = formatSize(source.bytes);
   rebuildFormat.value = source.format === "jpeg" ? "pdf" : "jpeg";
+  const standalone = source.kind === "standalone";
+  for (const option of Array.from(rebuildFormat.options)) {
+    option.hidden = option.disabled = standalone && option.value === source.format;
+  }
+  element<HTMLElement>(".rebuild-actions").hidden = standalone;
+  element<HTMLElement>("#rebuild-help").textContent = standalone
+    ? "Choose a different format to convert this file."
+    : "Choose JPG, PDF or HTML for this PolyMe file. Only the extension changes. All three views stay in the file.";
   for (const input of rebuildActions) input.checked = input.value === "copy";
   updateRebuild();
   rebuildDialog.showModal();
@@ -479,7 +491,7 @@ function showRebuild(source: RebuildSource): void {
 rebuild.addEventListener("click", () => {
   const previousStatus = status.textContent ?? "";
   const previousError = status.classList.contains("error");
-  void run("Choosing a PolyMe export…", async () => {
+  void run("Choosing a JPG, PDF or HTML file…", async () => {
     const source = await invoke<RebuildSource | null>("pick_rebuild_source");
     if (source) showRebuild(source);
     message(source ? previousStatus : "Selection canceled.", source ? previousError : false);
@@ -502,17 +514,18 @@ rebuildSubmit.addEventListener("click", () => {
   if (rebuildPending || !rebuildSource) return;
   const format = rebuildFormat.value as Source;
   const action = rebuildAction();
-  if (action === "replace" && format === rebuildSource.format) return;
+  if ((action === "replace" || rebuildSource.kind === "standalone") && format === rebuildSource.format) return;
+  const standalone = rebuildSource.kind === "standalone";
   rebuildPending = true;
   updateRebuild();
-  rebuildMessage("Waiting for the native dialog…");
+  rebuildMessage(standalone ? "Preparing conversion…" : "Waiting for the native dialog…");
   void (async () => {
     try {
       const path = await invoke<string | null>("rebuild_file", { format, action });
       if (path) {
         rebuildPending = false;
         rebuildDialog.close();
-        message(action === "copy" ? `Copy exported to ${path}` : `File renamed to ${path}`);
+        message(standalone ? `Converted to ${path}` : action === "copy" ? `Copy exported to ${path}` : `File renamed to ${path}`);
       } else {
         rebuildPending = false;
         updateRebuild();

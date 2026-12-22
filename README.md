@@ -40,13 +40,13 @@ JPEG imports retain their original image bytes and metadata through the end mark
 
 ## Change format
 
-Use Change format (formerly Export as) to change the extension of an existing PolyMe export, for example `report.pdf` → `report.jpg`. The bytes stay identical and all three views remain in the file. The open files are unchanged.
+Use Change format with an intact PolyMe export or a standalone JPG, PDF or HTML file. The editor's open files stay unchanged. Combined exports retain identical bytes and all three views when copied or renamed. Standalone files are converted to either other format.
 
-1. Select **Change format** and choose the existing PolyMe file.
+1. Select **Change format** and choose a file.
 2. Choose JPG, PDF or HTML as the new format.
-3. Select **Create a copy** to keep the original and choose a new destination, or **Replace original** to rename it in the same folder after confirmation. Existing destinations are never overwritten.
+3. For a combined file, select **Create a copy** or **Replace original**. Renaming requires confirmation. For a standalone file, select **Convert** and choose a destination. Existing destinations are never overwritten.
 
-Change format accepts intact PolyMe exports up to 256 MiB. Links and ordinary files are unsupported. If selection fails, choose an intact PolyMe export. Replacing requires a different format.
+Combined exports can be up to 256 MiB. Converting a JPG to PDF or HTML creates a single page. PDF pages appear in order in HTML. JPG conversion produces one image per page, in a new folder for multi-page documents. HTML must be static, self-contained and offline. Canceled or failed operations leave the original intact.
 
 ## Input limits
 

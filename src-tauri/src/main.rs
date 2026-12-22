@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod conversion;
 mod document;
 mod export;
 #[cfg(test)]
 mod feasibility;
+mod html_render;
 mod rebuild;
 
 use document::{Asset, Assets, Preferences, Slot, Snapshot};
