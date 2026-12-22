@@ -3,8 +3,8 @@ const steps = [
   { title: "Choose PDF", description: "Add your résumé as a static PDF.", action: "Choose PDF" },
   { title: "Choose HTML", description: "Add a self-contained HTML page for your portfolio.", action: "Choose HTML" },
   { title: "Export format", description: "Choose the extension for your combined file, then select Export file.", action: "Export file" },
-  { title: "Save As", description: "Export file opens Save As. Review the filename and save the combined file.", action: "Save As" },
-  { title: "One file, three views", description: "The intact PolyMe file carries the photo, résumé and page together. In PolyMe, use Change format and Create a copy to switch the saved file's view. Its suffix selects the viewer, which reads its part.", action: "Replay" }
+  { title: "Save As", description: "Export file opens Save As. Review the filename and save the combined file.", action: "Save" },
+  { title: "One file, three views", description: "Try the JPG, PDF and HTML tabs. The intact PolyMe file carries the photo, résumé and page together. In PolyMe, use Change format and Create a copy to switch the saved file's view. Its suffix selects the viewer, which reads its part.", action: "Replay" }
 ];
 
 const byId = (id) => document.getElementById(id);
@@ -12,6 +12,7 @@ const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
 const format = byId("export-format");
 const previous = byId("previous-step");
 const next = byId("next-step");
+const filenames = ["photo.jpg", "resume.pdf", "index.html"];
 let step = 0;
 
 function selectFormat(index, moveFocus = false) {
@@ -33,7 +34,7 @@ function render(moveFocus = true) {
   byId("step-title").textContent = current.title;
   byId("step-description").textContent = current.description;
   ["jpeg", "pdf", "html"].forEach((source, index) => {
-    byId(`source-${source}`).textContent = step > index ? "Ready" : "Waiting";
+    byId(`source-${source}`).textContent = step > index ? filenames[index] : "Waiting";
   });
   byId("format-control").hidden = step !== 3;
   byId("save-preview").hidden = step !== 4;
