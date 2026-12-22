@@ -44,7 +44,7 @@ export class Onboarding<T extends Record<Slot, string | null>> {
       this.schedule(() => {
         this.go("overview");
         this.schedule(() => this.go("jpeg"), 2000);
-      }, 2000);
+      }, 1800);
     } else {
       this.enterEditor("skip");
     }
