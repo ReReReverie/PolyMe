@@ -414,7 +414,15 @@ dialog::backdrop { background: #11192380; }
 .onboarding button:disabled { opacity: .65; }
 .onboarding-error { margin: 0; overflow-wrap: anywhere; max-width: 100%; color: #862b39; font-family: "Segoe UI", system-ui, sans-serif; }
 .onboarding-error:empty { display: none; }
-.onboarding-art { display: flex; gap: clamp(8px, 2vw, 20px); justify-content: center; }
+.onboarding-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3vw, 28px);
+  padding: 18px 16px 12px;
+  max-width: 100%;
+}
 .onboarding-art figure, .onboarding-picker-art {
   margin: 0;
   display: grid;
@@ -422,11 +430,31 @@ dialog::backdrop { background: #11192380; }
   border-radius: 36%;
   background: #e5d5ff;
 }
-.onboarding-art figure { padding: 10px; gap: 2px; }
+.onboarding-art figure {
+  flex: 0 0 auto;
+  padding: clamp(6px, 1vw, 10px);
+  gap: 2px;
+  box-shadow: 0 3px 0 #c6afe9;
+}
 .onboarding-art figure:first-child { background: #dcecff; }
 .onboarding-art figure:nth-child(2) { background: #ffe3d9; }
-.onboarding-art svg { width: clamp(40px, 8vw, 68px); height: auto; aspect-ratio: 48 / 56; }
+.onboarding-art figure:first-child { transform: translateY(7px) rotate(-9deg); }
+.onboarding-art figure:nth-child(2) { transform: translateY(-5px) rotate(-2deg); }
+.onboarding-art figure:nth-child(3) { transform: translateY(9px) rotate(9deg); }
+.onboarding-art svg { width: clamp(42px, 11vw, 104px); height: auto; aspect-ratio: 48 / 56; }
 .onboarding-art figcaption { font-size: 16px; font-weight: 700; }
+.onboarding-sparkle, .onboarding-art::before, .onboarding-art::after {
+  position: absolute;
+  width: 10px;
+  height: 14px;
+  background: #9c70db;
+  clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+  pointer-events: none;
+}
+.onboarding-art::before { content: ""; top: 3px; left: 12%; }
+.onboarding-art::after { content: ""; bottom: 3px; right: 9%; width: 7px; height: 10px; }
+.onboarding-sparkle:first-of-type { top: 2px; right: 12%; background: #d79662; }
+.onboarding-sparkle:last-child { bottom: 1px; left: 27%; width: 6px; height: 9px; }
 .onboarding-picker-art {
   width: clamp(92px, 17vh, 132px);
   aspect-ratio: 1;
@@ -447,21 +475,6 @@ dialog::backdrop { background: #11192380; }
 }
 .onboarding-progress li[aria-current="step"] { border-color: #7542c4; }
 .onboarding-progress li.accepted { background: #7542c4; border-color: #7542c4; color: white; }
-.show-overview .onboarding-content {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  justify-items: center;
-}
-.show-overview .onboarding-art { display: contents; }
-.show-overview .onboarding-art figure:first-child { grid-area: 2 / 1; }
-.show-overview .onboarding-art figure:nth-child(2) { grid-area: 1 / 2; }
-.show-overview .onboarding-art figure:nth-child(3) { grid-area: 2 / 3; }
-.show-overview #onboarding-title { grid-area: 2 / 2; }
-.show-overview .onboarding-actions { grid-column: 1 / -1; }
-@media (max-width: 540px) {
-  .show-overview .onboarding-content { display: flex; }
-  .show-overview .onboarding-art { display: flex; }
-}
 @media (prefers-reduced-motion: reduce) {
   .onboarding button { transition: none; }
   .onboarding button:active:not(:disabled) { transform: none; }

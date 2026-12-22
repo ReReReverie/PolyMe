@@ -155,7 +155,6 @@ function renderOnboarding(): void {
       );
     }
   }
-  onboardingPanel.classList.toggle("show-overview", step === "overview");
   element<HTMLElement>("#onboarding-art").hidden = step !== "overview";
   pickerArt.hidden = !slot;
   progress.hidden = !slot;
