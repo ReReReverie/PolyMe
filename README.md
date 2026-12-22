@@ -27,7 +27,6 @@ A polyglot file arranges its bytes so different viewers can recognize and read t
 
 ZIP readers typically look near the end of the file for an index that points to the archive’s contents. That’s why a ZIP can sometimes be appended after another file’s data and still open as an archive. PolyMe currently imports portfolio ZIPs by embedding their HTML, CSS, and images into a self-contained offline page. ZIP format specification
 
-The 240-byte figure is worth clarifying before adding it. PolyMe uses variable-length segments, and beheader describes roughly 200 bytes of extra data for its own layout.
 
 ## Tutorial
 
