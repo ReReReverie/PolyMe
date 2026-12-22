@@ -2,7 +2,11 @@
 
 PolyMe is an offline Windows editor for combining an independent JPEG, PDF and HTML document into one file. Change the extension to view each representation. Viewer compatibility remains unverified until tested.
 
-PolyMe was inspired by Bryl Lim’s [one-file](https://github.com/bryllim/one-file) project.
+## References and inspiration
+
+- Bryl Lim’s [one-file](https://github.com/bryllim/one-file) directly inspired PolyMe.
+- p2r3’s [beheader](https://github.com/p2r3/beheader) is a reference for polyglot files.
+- PortalRunner’s [Renaming This File Changes what it Does](https://www.youtube.com/watch?v=o7qx-wgl3jo) is a reference for changing file views by renaming.
 
 ## Run
 
