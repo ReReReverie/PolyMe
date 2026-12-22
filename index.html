@@ -38,8 +38,8 @@
     <div class="file-menu">
       <button id="file-menu-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="file-menu-items">File <span aria-hidden="true">⌄</span></button>
       <div id="file-menu-items" class="menu-items" role="menu" aria-labelledby="file-menu-button" hidden>
-        <button type="button" role="menuitem" data-action="open" tabindex="-1" disabled>Open project</button>
-        <button type="button" role="menuitem" data-action="save" tabindex="-1" disabled>Save project</button>
+        <button type="button" role="menuitem" data-action="open" tabindex="-1" disabled>Open file</button>
+        <button type="button" role="menuitem" data-action="save" tabindex="-1" disabled>Save file</button>
         <button type="button" role="menuitem" data-action="rebuild" tabindex="-1" disabled>Change format</button>
         <button type="button" role="menuitem" data-action="export" tabindex="-1" disabled>Export file</button>
       </div>
@@ -55,9 +55,9 @@
         <svg class="mark" aria-hidden="true"><use href="#mark"/></svg>
         <div><h1>PolyMe</h1><p>Offline file mixer</p></div>
       </div>
-      <nav class="project-actions" aria-label="Workspace actions">
-        <button id="open" type="button" disabled>Open project</button>
-        <button id="save" type="button" disabled>Save project</button>
+      <nav class="workspace-actions" aria-label="Workspace actions">
+        <button id="open" type="button" disabled>Open file</button>
+        <button id="save" type="button" disabled>Save file</button>
         <button id="rebuild" type="button" disabled>Change format</button>
       </nav>
     </header>
@@ -94,7 +94,7 @@
               <button id="choose-html" type="button">Choose HTML</button>
             </article>
           </div>
-          <p class="privacy">Combine a JPEG, a PDF and an HTML page into one file. All processing stays on this device.</p>
+          <p class="privacy">Open a combined file or choose sources individually. Replacing one source keeps the other two. All processing stays on this device.</p>
         </section>
         <aside class="inspector" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Export settings</h2>
@@ -193,6 +193,17 @@
         <button id="rebuild-submit" class="primary" type="button">Create copy</button>
       </div>
     </div>
+  </dialog>
+  <dialog id="save-choice" aria-labelledby="save-choice-title" aria-describedby="save-choice-help">
+    <form method="dialog" class="dialog-content">
+      <h2 id="save-choice-title">Save file</h2>
+      <p id="save-choice-help" class="dialog-help">Create a copy to keep the original, or replace the original with your edits.</p>
+      <div class="dialog-buttons">
+        <button type="submit" value="cancel">Cancel</button>
+        <button type="submit" value="replace">Replace original</button>
+        <button type="submit" value="copy" class="primary" autofocus>Create a copy</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="tutorial-dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-text">
     <section class="tutorial-panel">

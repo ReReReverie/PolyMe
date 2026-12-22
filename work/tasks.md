@@ -2,6 +2,9 @@
 
 | Task | Luna Max chat | Ownership | Status and evidence | Dependencies |
 |---|---|---|---|---|
+| M14B | 01a29516-f981-7a11-93f7-f9a188e858be | main.rs, document.rs, README, integration across released files, build and local checkpoint | Complete. Direct open and save, explicit copy and replacement, 28 tests passed and Windows release verified. work/handoffs/M14B.md | Local checkpoint only |
+| M14E | 01a296ec-4609-7582-ad09-440177ded79c | export.rs | Complete. Nine tests and earlier-export smoke test passed. work/handoffs/M14E.md | Released to M14B |
+| M14U | 01a296ec-5ba7-7dd3-8a0e-09e29e7ef5c6 | index.html, src/main.ts, src/tutorial.ts, src/style.css | Complete. Frontend build and mock open, save and cancellation checks passed. work/handoffs/M14U.md | Released to M14B |
 | M13 | 01a296ec-5ba7-7dd3-8a0e-09e29e7ef5c6 | Frontend menu and tour, README, release, local checkpoint | Complete. Navigation mocks, simulated placement checks and Windows build passed. work/handoffs/M13.md | 837152f |
 | M12 | 01a29516-f981-7a11-93f7-f9a188e858be | index.html, src-tauri/src/rebuild.rs messages, README.md, Windows release and local checkpoint | Complete. Change format label and guide, four tests and Windows build verified, work/handoffs/M12.md | afc2865 |
 | M11 | 01a29516-f981-7a11-93f7-f9a188e858be | index.html, src/main.ts, src-tauri/src/rebuild.rs messages, README.md, release, checkpoint | Complete. Export as wording, four tests and release verified, work/handoffs/M11.md | 711fbbe |

@@ -6,24 +6,67 @@ mod export;
 mod feasibility;
 mod rebuild;
 
-use document::{Assets, Preferences, Slot, Snapshot, MAX_PROJECT};
+use document::{Asset, Assets, Preferences, Slot, Snapshot};
 use export::{ExportSettings, PreparedExport, SizeEstimate};
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 use tauri::{AppHandle, Manager};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 #[derive(Default)]
 struct Session {
     assets: Assets,
     preferences: Preferences,
-    protected_legacy: Vec<PathBuf>,
+    source_paths: Vec<(Slot, PathBuf)>,
+    combined_file: Option<CombinedFile>,
     revision: u64,
     request: u64,
     cache: Option<CachedExport>,
+}
+
+#[derive(Clone)]
+struct CombinedFile {
+    path: PathBuf,
+    fingerprint: [u8; 32],
+}
+
+impl CombinedFile {
+    fn new(path: PathBuf, bytes: &[u8]) -> Self {
+        Self {
+            path,
+            fingerprint: Sha256::digest(bytes).into(),
+        }
+    }
+
+    fn replace(&self, bytes: &[u8], confirmed: bool) -> Result<Option<PathBuf>, String> {
+        if !confirmed {
+            return Ok(None);
+        }
+        let metadata = std::fs::symlink_metadata(&self.path)
+            .map_err(|_| "The original file is missing. Create a copy instead.")?;
+        if !metadata.is_file() || metadata.file_type().is_symlink() {
+            return Err("The original is no longer a regular file. Create a copy instead.".into());
+        }
+        let current = document::read_limited(&self.path, 256 * 1024 * 1024)?;
+        if <[u8; 32]>::from(Sha256::digest(&current)) != self.fingerprint {
+            return Err(
+                "The original changed outside PolyMe. Open it again or create a copy.".into(),
+            );
+        }
+        document::write_atomic(&self.path, bytes)?;
+        Ok(Some(self.path.clone()))
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum SaveIntent {
+    Copy,
+    Replace,
 }
 
 struct CachedExport {
@@ -89,20 +132,8 @@ impl ExportFormat {
         }
     }
 
-    fn label(self) -> &'static str {
-        match self {
-            Self::Jpeg => "JPEG",
-            Self::Pdf => "PDF",
-            Self::Html => "HTML",
-        }
-    }
-
     fn validate_path(self, path: &Path) -> Result<(), String> {
-        let extension = path
-            .extension()
-            .and_then(|value| value.to_str())
-            .unwrap_or("");
-        if !extension.eq_ignore_ascii_case(self.extension()) {
+        if format_for_path(path).ok() != Some(self) {
             return Err(format!(
                 "Use the .{} extension for this export format. Choose a new name in Save As.",
                 self.extension()
@@ -165,22 +196,165 @@ fn filename(path: &Path) -> Result<String, String> {
         .ok_or_else(|| "Choose a file with a valid name.".into())
 }
 
-fn check_destination(path: &Path, protected: &[PathBuf]) -> Result<(), String> {
+fn check_destination(path: &Path, protected: &[(Slot, PathBuf)]) -> Result<(), String> {
     if path.exists() {
         let resolved = path
             .canonicalize()
             .map_err(|e| format!("Could not resolve destination: {e}"))?;
-        if protected.iter().any(|source| {
+        if protected.iter().any(|(_, source)| {
             source
                 .to_string_lossy()
                 .eq_ignore_ascii_case(&resolved.to_string_lossy())
         }) {
-            return Err(
-                "The original legacy project is protected. Choose a different destination.".into(),
-            );
+            return Err("This source file is protected. Choose a different destination.".into());
         }
     }
     Ok(())
+}
+
+fn format_for_path(path: &Path) -> Result<ExportFormat, String> {
+    match path
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("jpg" | "jpeg") => Ok(ExportFormat::Jpeg),
+        Some("pdf") => Ok(ExportFormat::Pdf),
+        Some("html" | "htm") => Ok(ExportFormat::Html),
+        _ => Err("Choose a JPG, PDF or HTML file.".into()),
+    }
+}
+
+impl ExportFormat {
+    fn slot(self) -> Slot {
+        match self {
+            Self::Jpeg => Slot::Jpeg,
+            Self::Pdf => Slot::Pdf,
+            Self::Html => Slot::Html,
+        }
+    }
+}
+
+enum LoadedFile {
+    Combined(Assets, ExportFormat),
+    Standalone(Slot, Asset),
+}
+
+impl LoadedFile {
+    fn apply(
+        self,
+        assets: &mut Assets,
+        preferences: &mut Preferences,
+    ) -> (Option<ExportFormat>, String) {
+        match self {
+            Self::Combined(recovered, format) => {
+                *assets = recovered;
+                preferences.settings = ExportSettings::default();
+                (Some(format), "Opened all three views.".into())
+            }
+            Self::Standalone(slot, asset) => {
+                let label = match slot {
+                    Slot::Jpeg => "JPEG",
+                    Slot::Pdf => "PDF",
+                    Slot::Html => "HTML",
+                };
+                let notice = format!("Loaded {} into the {label} slot.", asset.name);
+                assets.replace(slot, asset);
+                (None, notice)
+            }
+        }
+    }
+}
+
+fn load_file(path: &Path, bytes: &[u8]) -> Result<LoadedFile, String> {
+    let format = format_for_path(path)?;
+    if export::looks_combined(bytes) {
+        let extracted = export::unpack(bytes)?;
+        let asset = |name: &str, bytes: Vec<u8>| Asset {
+            name: name.into(),
+            bytes: bytes.into(),
+        };
+        return Ok(LoadedFile::Combined(
+            Assets {
+                jpeg: Some(asset("Embedded image.jpg", extracted.jpeg)),
+                pdf: Some(asset("Embedded document.pdf", extracted.pdf)),
+                html: Some(asset("Embedded page.html", extracted.html)),
+            },
+            format,
+        ));
+    }
+    if bytes.starts_with(&[0xff, 0xd8]) {
+        if let Ok(end) = document::jpeg_end(bytes) {
+            let tail = &bytes[end..];
+            let tail = tail.strip_prefix(b"\n").unwrap_or(tail);
+            if tail.starts_with(b"%PDF-") {
+                return Err(
+                    "This looks like a damaged PolyMe file. Choose an intact export.".into(),
+                );
+            }
+        }
+    }
+    let slot = format.slot();
+    if (bytes.starts_with(&[0xff, 0xd8]) && format != ExportFormat::Jpeg)
+        || (bytes.starts_with(b"%PDF-") && format != ExportFormat::Pdf)
+    {
+        return Err("The file contents do not match its extension.".into());
+    }
+    let asset = document::import_asset(slot, filename(path)?, bytes)?;
+    Ok(LoadedFile::Standalone(slot, asset))
+}
+
+fn open_selected(
+    app: &AppHandle,
+    path: PathBuf,
+    required: Option<Slot>,
+) -> Result<Snapshot, String> {
+    const MAX_COMBINED: usize = 256 * 1024 * 1024;
+    let bytes = document::read_limited(&path, required.map_or(MAX_COMBINED, Slot::limit))?;
+    let loaded = load_file(&path, &bytes)?;
+    if let Some(required) = required {
+        if !matches!(&loaded, LoadedFile::Standalone(slot, _) if *slot == required) {
+            return Err("Use Open file to open a combined PolyMe export.".into());
+        }
+    }
+    let slot = match &loaded {
+        LoadedFile::Combined(..) => None,
+        LoadedFile::Standalone(slot, _) => Some(*slot),
+    };
+    let protected = if slot.is_none() {
+        None
+    } else {
+        Some(
+            path.canonicalize()
+                .map_err(|e| format!("Could not resolve source: {e}"))?,
+        )
+    };
+    let (mut assets, mut preferences, revision) = {
+        let state = session(app)?;
+        (state.assets.clone(), state.preferences, state.revision)
+    };
+    let (format, mut notice) = loaded.apply(&mut assets, &mut preferences);
+    if format.is_some() {
+        notice = format!("Opened {} with all three views.", filename(&path)?);
+    }
+    let mut snapshot = document::snapshot(&assets, preferences, Some(notice))?;
+    snapshot.opened_format = format;
+    let mut state = session(app)?;
+    if state.revision != revision {
+        return Err("The editor changed during import. Choose the file again.".into());
+    }
+    state.assets = assets;
+    state.preferences = preferences;
+    if slot.is_none() {
+        state.source_paths.clear();
+        state.combined_file = Some(CombinedFile::new(path, &bytes));
+    } else if let (Some(slot), Some(path)) = (slot, protected) {
+        state.source_paths.retain(|(existing, _)| *existing != slot);
+        state.source_paths.push((slot, path));
+    }
+    state.invalidate();
+    Ok(snapshot)
 }
 
 fn prepare_cached(
@@ -254,21 +428,7 @@ async fn import_slot(app: AppHandle, slot: Slot) -> Result<Option<Snapshot>, Str
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
-        let bytes = document::read_limited(&path, slot.limit())?;
-        let asset = document::import_asset(slot, filename(&path)?, &bytes)?;
-        let (mut assets, preferences, revision) = {
-            let state = session(&app)?;
-            (state.assets.clone(), state.preferences, state.revision)
-        };
-        assets.replace(slot, asset);
-        let snapshot = document::snapshot(&assets, preferences, None)?;
-        let mut state = session(&app)?;
-        if state.revision != revision {
-            return Err("The project changed during import. Choose the file again.".into());
-        }
-        state.assets = assets;
-        state.invalidate();
-        Ok(Some(snapshot))
+        open_selected(&app, path, Some(slot)).map(Some)
     })
     .await
 }
@@ -289,49 +449,18 @@ async fn import_html(app: AppHandle) -> Result<Option<Snapshot>, String> {
 }
 
 #[tauri::command]
-async fn open_project(app: AppHandle) -> Result<Option<Snapshot>, String> {
+async fn open_file(app: AppHandle) -> Result<Option<Snapshot>, String> {
     blocking(move || {
-        let Some(file) = app.dialog().file().add_filter("PolyMe project", &["polyme"]).blocking_pick_file() else {
-            return Ok(None);
-        };
-        let path = file.into_path().map_err(|e| e.to_string())?;
-        let restored = document::deserialize(&document::read_limited(&path, MAX_PROJECT)?)?;
-        let legacy_path = if restored.legacy {
-            Some(path.canonicalize().map_err(|e| format!("Could not protect the original project: {e}"))?)
-        } else { None };
-        let notice = restored.legacy.then(|| "Legacy project recovered with its JPEG and viewer preferences. The original is protected. Save the new project under a different name; legacy title and description remain in the original.".into());
-        let snapshot = document::snapshot(&restored.assets, restored.preferences, notice)?;
-        let mut state = session(&app)?;
-        if let Some(path) = legacy_path {
-            state.protected_legacy.push(path);
-        }
-        state.assets = restored.assets;
-        state.preferences = restored.preferences;
-        state.invalidate();
-        Ok(Some(snapshot))
-    }).await
-}
-
-#[tauri::command]
-async fn save_project(app: AppHandle, preferences: Preferences) -> Result<Option<String>, String> {
-    blocking(move || {
-        preferences.validate()?;
-        let assets = session(&app)?.assets.clone();
         let Some(file) = app
             .dialog()
             .file()
-            .add_filter("PolyMe project", &["polyme"])
-            .set_file_name("PolyMe-project.polyme")
-            .blocking_save_file()
+            .add_filter("HTML, PDF and JPEG", &["html", "htm", "pdf", "jpg", "jpeg"])
+            .blocking_pick_file()
         else {
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
-        check_destination(&path, &session(&app)?.protected_legacy)?;
-        let bytes = document::serialize(&assets, preferences)?;
-        document::write_atomic(&path, &bytes)?;
-        session(&app)?.preferences = preferences;
-        Ok(Some(path.display().to_string()))
+        open_selected(&app, path, None).map(Some)
     })
     .await
 }
@@ -341,25 +470,98 @@ async fn export_project(
     app: AppHandle,
     preferences: Preferences,
     format: ExportFormat,
+    save_intent: Option<SaveIntent>,
 ) -> Result<Option<String>, String> {
     blocking(move || {
         preferences.validate()?;
-        let prepared = prepare_cached(&app, preferences.settings)?;
-        let name = format.suggested_name(&session(&app)?.assets);
-        let Some(file) = app
-            .dialog()
-            .file()
-            .add_filter(format.label(), &[format.extension()])
-            .set_file_name(name)
-            .blocking_save_file()
-        else {
-            return Ok(None);
+        let (tracked, revision) = {
+            let state = session(&app)?;
+            (state.combined_file.clone(), state.revision)
         };
-        let path = file.into_path().map_err(|e| e.to_string())?;
-        format.validate_path(&path)?;
-        check_destination(&path, &session(&app)?.protected_legacy)?;
-        document::write_atomic(&path, &prepared.bytes)?;
-        session(&app)?.preferences = preferences;
+        if save_intent.is_some() && tracked.is_none() {
+            return Err("Open or save a combined file first.".into());
+        }
+        let prepared = prepare_cached(&app, preferences.settings)?;
+        let path = if let Some(SaveIntent::Replace) = save_intent {
+            let original = tracked.as_ref().ok_or("Open a combined file first.")?;
+            let confirmed = app
+                .dialog()
+                .message(format!(
+                    "Replace this combined file with the current edits?\n{}",
+                    original.path.display()
+                ))
+                .title("Replace original")
+                .buttons(MessageDialogButtons::OkCancel)
+                .blocking_show();
+            if !confirmed {
+                return Ok(None);
+            }
+            original.path.clone()
+        } else {
+            let (name, directory) = match &tracked {
+                Some(original) => {
+                    let path = &original.path;
+                    let name = if matches!(save_intent, Some(SaveIntent::Copy)) {
+                        let stem = path.file_stem().ok_or("Choose a valid filename.")?;
+                        let extension = path.extension().ok_or("Choose a valid extension.")?;
+                        format!(
+                            "{}-copy.{}",
+                            stem.to_string_lossy(),
+                            extension.to_string_lossy()
+                        )
+                    } else {
+                        filename(&path.with_extension(format.extension()))?
+                    };
+                    (name, path.parent().map(Path::to_path_buf))
+                }
+                None => (format.suggested_name(&session(&app)?.assets), None),
+            };
+            let default_format = if matches!(save_intent, Some(SaveIntent::Copy)) {
+                tracked
+                    .as_ref()
+                    .map(|file| format_for_path(&file.path))
+                    .transpose()?
+                    .unwrap_or(format)
+            } else {
+                format
+            };
+            let extensions: &[&str] = match default_format {
+                ExportFormat::Jpeg => &["jpg", "jpeg", "pdf", "html", "htm"],
+                ExportFormat::Pdf => &["pdf", "jpg", "jpeg", "html", "htm"],
+                ExportFormat::Html => &["html", "htm", "jpg", "jpeg", "pdf"],
+            };
+            let mut dialog = app
+                .dialog()
+                .file()
+                .add_filter("HTML, PDF and JPEG", extensions)
+                .set_file_name(name);
+            if let Some(directory) = directory {
+                dialog = dialog.set_directory(directory);
+            }
+            let Some(file) = dialog.blocking_save_file() else {
+                return Ok(None);
+            };
+            let path = file.into_path().map_err(|e| e.to_string())?;
+            format_for_path(&path)?.validate_path(&path)?;
+            path
+        };
+        let mut state = session(&app)?;
+        if state.revision != revision {
+            return Err("The editor changed during save. Try again.".into());
+        }
+        check_destination(&path, &state.source_paths)?;
+        match save_intent {
+            Some(SaveIntent::Replace) => {
+                tracked
+                    .as_ref()
+                    .ok_or("Open a combined file first.")?
+                    .replace(&prepared.bytes, true)?;
+            }
+            Some(SaveIntent::Copy) => document::write_new_atomic(&path, &prepared.bytes)?,
+            None => document::write_atomic(&path, &prepared.bytes)?,
+        }
+        state.preferences = preferences;
+        state.combined_file = Some(CombinedFile::new(path.clone(), &prepared.bytes));
         Ok(Some(path.display().to_string()))
     })
     .await
@@ -378,8 +580,7 @@ fn main() {
             import_image,
             import_pdf,
             import_html,
-            open_project,
-            save_project,
+            open_file,
             export_project
         ])
         .run(tauri::generate_context!())
@@ -390,6 +591,159 @@ fn main() {
 mod tests {
     use super::*;
     use export::ExportMode;
+    use std::fmt::Write as _;
+
+    fn sample_pdf() -> Vec<u8> {
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+        ];
+        let mut pdf = String::from("%PDF-1.4\n");
+        let mut offsets = Vec::new();
+        for (index, object) in objects.iter().enumerate() {
+            offsets.push(pdf.len());
+            writeln!(&mut pdf, "{} 0 obj\n{object}\nendobj", index + 1).unwrap();
+        }
+        let xref = pdf.len();
+        pdf.push_str("xref\n0 4\n0000000000 65535 f \n");
+        for offset in offsets {
+            writeln!(&mut pdf, "{offset:010} 00000 n ").unwrap();
+        }
+        write!(
+            &mut pdf,
+            "trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+        )
+        .unwrap();
+        pdf.into_bytes()
+    }
+
+    #[test]
+    fn combined_open_replace_and_export_reopen() {
+        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
+        let pdf = sample_pdf();
+        let html = b"<!doctype html><p>Original</p>";
+        let prepared = export::prepare(&jpeg, &pdf, html, ExportSettings::default()).unwrap();
+        assert_eq!(prepared.estimate.total_bytes, prepared.bytes.len());
+        for (path, expected) in [
+            ("report.JPG", ExportFormat::Jpeg),
+            ("report.pdf", ExportFormat::Pdf),
+            ("report.html", ExportFormat::Html),
+        ] {
+            let mut assets = Assets::default();
+            let mut preferences = Preferences::default();
+            preferences.settings.mode = ExportMode::Custom;
+            let (format, _) = load_file(Path::new(path), &prepared.bytes)
+                .unwrap()
+                .apply(&mut assets, &mut preferences);
+            assert_eq!(format, Some(expected));
+            assert_eq!(preferences.settings, ExportSettings::default());
+            let before = assets.clone();
+            load_file(Path::new("new.html"), b"<!doctype html><p>New</p>")
+                .unwrap()
+                .apply(&mut assets, &mut preferences);
+            assert_eq!(
+                assets.jpeg.as_ref().unwrap().bytes,
+                before.jpeg.unwrap().bytes
+            );
+            assert_eq!(
+                assets.pdf.as_ref().unwrap().bytes,
+                before.pdf.unwrap().bytes
+            );
+            assert_eq!(
+                assets.html.as_ref().unwrap().bytes.as_ref(),
+                b"<!doctype html><p>New</p>"
+            );
+            let complete = assets.complete().unwrap();
+            let output = export::prepare(
+                complete.jpeg,
+                complete.pdf,
+                complete.html,
+                preferences.settings,
+            )
+            .unwrap();
+            assert_eq!(output.estimate.total_bytes, output.bytes.len());
+            assert!(export::unpack(&output.bytes).is_ok());
+        }
+        assert!(load_file(
+            Path::new("broken.jpg"),
+            &prepared.bytes[..prepared.bytes.len() / 2]
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn standalone_open_preserves_other_slots_and_settings() {
+        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
+        let pdf = sample_pdf();
+        let mut assets = Assets::default();
+        let mut preferences = Preferences::default();
+        preferences.settings.mode = ExportMode::Custom;
+        for (path, bytes) in [
+            ("photo.jpg", jpeg.as_slice()),
+            ("paper.pdf", pdf.as_slice()),
+            ("page.html", b"<p>Original</p>".as_slice()),
+        ] {
+            let (format, _) = load_file(Path::new(path), bytes)
+                .unwrap()
+                .apply(&mut assets, &mut preferences);
+            assert!(format.is_none());
+        }
+        let before = assets.clone();
+        assert!(load_file(Path::new("bad.html"), b"<script>bad()</script>").is_err());
+        load_file(Path::new("new.pdf"), &pdf)
+            .unwrap()
+            .apply(&mut assets, &mut preferences);
+        assert_eq!(
+            assets.jpeg.as_ref().unwrap().bytes,
+            before.jpeg.unwrap().bytes
+        );
+        assert_eq!(
+            assets.html.as_ref().unwrap().bytes,
+            before.html.unwrap().bytes
+        );
+        assert_eq!(preferences.settings.mode, ExportMode::Custom);
+    }
+
+    #[test]
+    fn jpeg_with_a_combined_pdf_tail_is_not_imported_as_a_photo() {
+        let mut jpeg = crate::feasibility::fixture_jpeg().unwrap();
+        jpeg.extend_from_slice(b"\n%PDF-1.7\n<!doctype html>");
+        assert!(load_file(Path::new("damaged.jpg"), &jpeg).is_err());
+    }
+
+    #[test]
+    fn replacing_requires_confirmation_and_unchanged_original() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("report.HTM");
+        std::fs::write(&path, b"original").unwrap();
+        let original = CombinedFile::new(path.clone(), b"original");
+        assert!(original.replace(b"edits", false).unwrap().is_none());
+        assert_eq!(std::fs::read(&path).unwrap(), b"original");
+        assert_eq!(
+            original.replace(b"edits", true).unwrap(),
+            Some(path.clone())
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), b"edits");
+        assert!(original.replace(b"stale edits", true).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"edits");
+        std::fs::remove_file(&path).unwrap();
+        assert!(original.replace(b"edits", true).is_err());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn copy_never_clobbers_existing_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let original = directory.path().join("report.pdf");
+        let copy = directory.path().join("report-copy.pdf");
+        std::fs::write(&original, b"original").unwrap();
+        document::write_new_atomic(&copy, b"edits").unwrap();
+        assert!(document::write_new_atomic(&original, b"edits").is_err());
+        assert!(document::write_new_atomic(&copy, b"more edits").is_err());
+        assert_eq!(std::fs::read(original).unwrap(), b"original");
+        assert_eq!(std::fs::read(copy).unwrap(), b"edits");
+    }
 
     #[test]
     fn export_formats_require_matching_single_suffix() {

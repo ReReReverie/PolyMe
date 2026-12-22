@@ -7,7 +7,6 @@ use std::{io::Cursor, path::Path, sync::Arc};
 pub const MAX_JPEG: usize = 12 * 1024 * 1024;
 pub const MAX_PDF: usize = 25 * 1024 * 1024;
 pub const MAX_HTML: usize = 8 * 1024 * 1024;
-pub const MAX_PROJECT: usize = 61 * 1024 * 1024;
 const MAX_PIXELS: u64 = 12_000_000;
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -57,7 +56,7 @@ pub struct Assets {
     pub html: Option<Asset>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Slot {
     Jpeg,
     Pdf,
@@ -110,6 +109,7 @@ pub struct Snapshot {
     pub preferences: Preferences,
     pub sizes: SourceSizes,
     pub notice: Option<String>,
+    pub opened_format: Option<crate::ExportFormat>,
 }
 
 #[derive(Serialize)]
@@ -140,12 +140,20 @@ pub fn snapshot(
             html: assets.html.as_ref().map(|asset| asset.bytes.len()),
         },
         notice,
+        opened_format: None,
     })
 }
 
 pub fn decode_jpeg(bytes: &[u8]) -> Result<DynamicImage, String> {
     if bytes.len() > MAX_JPEG || !bytes.starts_with(&[0xff, 0xd8]) {
         return Err("Choose a JPEG file no larger than 12 MiB.".into());
+    }
+    decode_embedded_jpeg(bytes)
+}
+
+pub fn decode_embedded_jpeg(bytes: &[u8]) -> Result<DynamicImage, String> {
+    if !bytes.starts_with(&[0xff, 0xd8]) {
+        return Err("Choose a valid JPEG file.".into());
     }
     let reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
     let mut decoder = reader
@@ -246,7 +254,7 @@ pub fn import_jpeg(bytes: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 fn preview(bytes: &[u8]) -> Result<String, String> {
-    let image = decode_jpeg(bytes)?.thumbnail(960, 600);
+    let image = decode_embedded_jpeg(bytes)?.thumbnail(960, 600);
     Ok(format!(
         "data:image/jpeg;base64,{}",
         STANDARD.encode(encode_jpeg(&image)?)
@@ -290,143 +298,6 @@ pub fn import_asset(slot: Slot, name: String, bytes: &[u8]) -> Result<Asset, Str
     })
 }
 
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct StoredAsset {
-    name: String,
-    data: String,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Project {
-    version: u32,
-    preferences: Preferences,
-    jpeg: Option<StoredAsset>,
-    pdf: Option<StoredAsset>,
-    html: Option<StoredAsset>,
-}
-
-#[derive(Deserialize)]
-struct Version {
-    version: u32,
-}
-
-#[derive(Deserialize)]
-struct LegacyFields {
-    pdf_viewer: PdfViewer,
-    html_viewer: HtmlViewer,
-}
-
-#[derive(Deserialize)]
-struct LegacyProject {
-    fields: LegacyFields,
-    jpeg: String,
-}
-
-fn store(asset: &Option<Asset>) -> Option<StoredAsset> {
-    asset.as_ref().map(|asset| StoredAsset {
-        name: asset.name.clone(),
-        data: STANDARD.encode(&asset.bytes),
-    })
-}
-
-pub fn serialize(assets: &Assets, preferences: Preferences) -> Result<Vec<u8>, String> {
-    preferences.validate()?;
-    let project = Project {
-        version: 2,
-        preferences,
-        jpeg: store(&assets.jpeg),
-        pdf: store(&assets.pdf),
-        html: store(&assets.html),
-    };
-    let bytes = serde_json::to_vec(&project).map_err(|e| format!("Could not save project: {e}"))?;
-    if bytes.len() > MAX_PROJECT {
-        return Err("Project exceeds the 61 MiB limit.".into());
-    }
-    Ok(bytes)
-}
-
-fn restore(slot: Slot, stored: Option<StoredAsset>) -> Result<Option<Asset>, String> {
-    let Some(stored) = stored else {
-        return Ok(None);
-    };
-    validate_name(&stored.name)?;
-    if stored.data.len() > slot.limit().div_ceil(3) * 4 {
-        return Err("Embedded asset exceeds its size limit.".into());
-    }
-    let bytes = STANDARD
-        .decode(stored.data)
-        .map_err(|e| format!("Invalid embedded asset: {e}"))?;
-    if bytes.len() > slot.limit() {
-        return Err("Embedded asset exceeds its size limit.".into());
-    }
-    match slot {
-        Slot::Jpeg => return import_asset(slot, stored.name, &bytes).map(Some),
-        Slot::Pdf => crate::export::validate_pdf(&bytes)?,
-        Slot::Html => crate::export::validate_html(&bytes)?,
-    }
-    Ok(Some(Asset {
-        name: stored.name,
-        bytes: bytes.into(),
-    }))
-}
-
-pub struct Restored {
-    pub assets: Assets,
-    pub preferences: Preferences,
-    pub legacy: bool,
-}
-
-pub fn deserialize(bytes: &[u8]) -> Result<Restored, String> {
-    if bytes.len() > MAX_PROJECT {
-        return Err("Project exceeds the 61 MiB limit.".into());
-    }
-    let version: Version =
-        serde_json::from_slice(bytes).map_err(|e| format!("Invalid project: {e}"))?;
-    match version.version {
-        1 => {
-            let project: LegacyProject = serde_json::from_slice(bytes)
-                .map_err(|e| format!("Invalid legacy project: {e}"))?;
-            if project.jpeg.len() > MAX_JPEG.div_ceil(3) * 4 {
-                return Err("Legacy JPEG exceeds the 12 MiB limit.".into());
-            }
-            let jpeg = STANDARD
-                .decode(project.jpeg)
-                .map_err(|e| format!("Invalid legacy JPEG: {e}"))?;
-            let mut assets = Assets::default();
-            assets.replace(
-                Slot::Jpeg,
-                import_asset(Slot::Jpeg, "Recovered image.jpg".into(), &jpeg)?,
-            );
-            Ok(Restored {
-                assets,
-                preferences: Preferences {
-                    pdf_viewer: project.fields.pdf_viewer,
-                    html_viewer: project.fields.html_viewer,
-                    ..Preferences::default()
-                },
-                legacy: true,
-            })
-        }
-        2 => {
-            let project: Project =
-                serde_json::from_slice(bytes).map_err(|e| format!("Invalid project: {e}"))?;
-            project.preferences.validate()?;
-            Ok(Restored {
-                assets: Assets {
-                    jpeg: restore(Slot::Jpeg, project.jpeg)?,
-                    pdf: restore(Slot::Pdf, project.pdf)?,
-                    html: restore(Slot::Html, project.html)?,
-                },
-                preferences: project.preferences,
-                legacy: false,
-            })
-        }
-        version => Err(format!("Unsupported project version {version}.")),
-    }
-}
-
 pub fn read_limited(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let file = std::fs::File::open(path).map_err(|e| format!("Could not open file: {e}"))?;
@@ -444,6 +315,14 @@ pub fn read_limited(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
 }
 
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    write_file(path, bytes, true)
+}
+
+pub fn write_new_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    write_file(path, bytes, false)
+}
+
+fn write_file(path: &Path, bytes: &[u8], overwrite: bool) -> Result<(), String> {
     let parent = path
         .parent()
         .ok_or("Choose a file in an existing folder.")?;
@@ -454,9 +333,12 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .write_all(bytes)
         .and_then(|()| temporary.as_file().sync_all())
         .map_err(|e| format!("Could not write temporary file: {e}"))?;
-    temporary
-        .persist(path)
-        .map_err(|e| format!("Could not replace destination: {}", e.error))?;
+    let result = if overwrite {
+        temporary.persist(path)
+    } else {
+        temporary.persist_noclobber(path)
+    };
+    result.map_err(|e| format!("Could not save destination: {}", e.error))?;
     Ok(())
 }
 
@@ -491,50 +373,6 @@ mod tests {
     }
 
     #[test]
-    fn partial_and_complete_projects_round_trip() {
-        let preferences = Preferences {
-            pdf_viewer: PdfViewer::Acrobat,
-            html_viewer: HtmlViewer::Firefox,
-            settings: ExportSettings {
-                mode: crate::export::ExportMode::Optimize,
-                ..ExportSettings::default()
-            },
-        };
-        let mut assets = Assets::default();
-        assets.replace(
-            Slot::Html,
-            import_asset(
-                Slot::Html,
-                "page.html".into(),
-                b"<!doctype html><p>Portfolio</p>",
-            )
-            .unwrap(),
-        );
-        let partial = deserialize(&serialize(&assets, preferences).unwrap()).unwrap();
-        assert!(partial.assets.jpeg.is_none() && partial.assets.pdf.is_none());
-        assert!(partial.assets.html.is_some());
-        assert!(partial.preferences == preferences);
-        assert!(partial.assets.complete().is_err());
-
-        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
-        assets.replace(
-            Slot::Jpeg,
-            import_asset(Slot::Jpeg, "photo.jpg".into(), &jpeg).unwrap(),
-        );
-        let pdf = static_pdf();
-        assets.replace(
-            Slot::Pdf,
-            import_asset(Slot::Pdf, "paper.pdf".into(), &pdf).unwrap(),
-        );
-        let restored = deserialize(&serialize(&assets, preferences).unwrap()).unwrap();
-        let complete = restored.assets.complete().unwrap();
-        assert_eq!(complete.jpeg, assets.jpeg.as_ref().unwrap().bytes.as_ref());
-        assert_eq!(complete.pdf, pdf);
-        assert_eq!(complete.html, b"<!doctype html><p>Portfolio</p>");
-        assert!(restored.preferences == preferences);
-    }
-
-    #[test]
     fn invalid_replacement_preserves_other_assets() {
         let mut assets = Assets::default();
         assets.replace(
@@ -549,22 +387,6 @@ mod tests {
     }
 
     #[test]
-    fn legacy_recovery_and_invalid_versions() {
-        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
-        let legacy = serde_json::json!({
-            "version": 1,
-            "fields": { "title": "Old", "description": "Text", "pdf_viewer": "edge", "html_viewer": "firefox" },
-            "jpeg": STANDARD.encode(jpeg),
-        });
-        let recovered = deserialize(&serde_json::to_vec(&legacy).unwrap()).unwrap();
-        assert!(recovered.legacy && recovered.assets.jpeg.is_some());
-        assert!(recovered.preferences.pdf_viewer == PdfViewer::Edge);
-        assert!(recovered.preferences.html_viewer == HtmlViewer::Firefox);
-        assert!(deserialize(br#"{"version":99}"#).is_err());
-        assert!(deserialize(&vec![0; MAX_PROJECT + 1]).is_err());
-    }
-
-    #[test]
     fn preserves_jpeg_bytes_and_discards_trailing_data() {
         let jpeg = crate::feasibility::fixture_jpeg().unwrap();
         let mut source = jpeg.clone();
@@ -576,51 +398,6 @@ mod tests {
         with_metadata.extend_from_slice(&jpeg[2..]);
         assert_eq!(import_jpeg(&with_metadata).unwrap(), with_metadata);
         assert!(import_jpeg(&jpeg[..jpeg.len() - 2]).is_err());
-    }
-
-    #[test]
-    fn settings_round_trip_and_older_projects_default() {
-        use crate::export::ExportMode;
-        let settings = ExportSettings {
-            mode: ExportMode::Custom,
-            quality: 61,
-            max_edge: 1200,
-            compress_pdf: false,
-        };
-        let preferences = Preferences {
-            settings,
-            ..Preferences::default()
-        };
-        let mut assets = Assets::default();
-        let jpeg = crate::feasibility::fixture_jpeg().unwrap();
-        assets.replace(
-            Slot::Jpeg,
-            import_asset(Slot::Jpeg, "photo.jpg".into(), &jpeg).unwrap(),
-        );
-        let bytes = serialize(&assets, preferences).unwrap();
-        let restored = deserialize(&bytes).unwrap();
-        assert!(restored.preferences.settings == settings);
-        let sizes = snapshot(&restored.assets, restored.preferences, None)
-            .unwrap()
-            .sizes;
-        assert_eq!(sizes.jpeg, Some(jpeg.len()));
-        assert_eq!(sizes.pdf, None);
-
-        let mut old: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        old["preferences"]
-            .as_object_mut()
-            .unwrap()
-            .remove("settings");
-        let restored = deserialize(&serde_json::to_vec(&old).unwrap()).unwrap();
-        assert!(restored.preferences.settings == ExportSettings::default());
-        let invalid = Preferences {
-            settings: ExportSettings {
-                quality: 0,
-                ..settings
-            },
-            ..preferences
-        };
-        assert!(serialize(&assets, invalid).is_err());
     }
 
     #[test]

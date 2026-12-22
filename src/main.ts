@@ -43,6 +43,7 @@ interface Snapshot {
   sizes: Record<Source, number | null>;
   preferences: Preferences;
   notice?: string | null;
+  opened_format?: Source | null;
 }
 
 function element<T extends Element>(selector: string): T {
@@ -66,6 +67,7 @@ const rebuildCancel = element<HTMLButtonElement>("#rebuild-cancel");
 const rebuildStatus = element<HTMLElement>("#rebuild-status");
 const exportButton = element<HTMLButtonElement>("#export");
 const exportFormat = element<HTMLSelectElement>("#export-format");
+const saveChoice = element<HTMLDialogElement>("#save-choice");
 const retry = element<HTMLButtonElement>("#retry");
 const preview = element<HTMLImageElement>("#preview");
 const placeholder = element<SVGElement>("#placeholder");
@@ -85,6 +87,7 @@ const breakdown = element<HTMLElement>("#breakdown");
 const retryEstimate = element<HTMLButtonElement>("#retry-estimate");
 const sources: Source[] = ["jpeg", "pdf", "html"];
 let current: Snapshot | null = null;
+let hasCombinedFile = false;
 let busy = false;
 let rebuildPending = false;
 let rebuildSource: RebuildSource | null = null;
@@ -155,7 +158,7 @@ function updateControls(): void {
   open.disabled = busy || current === null;
   rebuild.disabled = busy || current === null;
   exportButton.disabled = busy || count !== sources.length || estimatedRevision !== revision;
-  element<HTMLButtonElement>("#save").disabled = busy || current === null || settings() === null;
+  element<HTMLButtonElement>("#save").disabled = exportButton.disabled;
   retry.disabled = busy;
   editor.setAttribute("aria-busy", String(busy));
   for (const item of menuActions) {
@@ -462,24 +465,50 @@ for (const [source, command] of [
 }
 
 open.addEventListener("click", () => {
-  void run("Opening project…", async () => {
-    const result = await invoke<Snapshot | null>("open_project");
-    if (result) display(result, true);
-    message(result ? (result.notice ?? "Project opened.") : "Open canceled.");
+  void run("Opening file…", async () => {
+    const result = await invoke<Snapshot | null>("open_file");
+    if (result?.opened_format) {
+      hasCombinedFile = true;
+      exportFormat.value = result.opened_format;
+      for (const input of modeInputs) input.checked = input.value === "preserve";
+      showMode();
+    }
+    if (result) display(result, false);
+    message(result ? (result.notice ?? "File opened.") : "Open canceled.");
   });
 });
 
-for (const [selector, command, label] of [
-  ["#save", "save_project", "Project"],
-  ["#export", "export_project", "Export"],
-] as const) {
+function chooseSaveIntent(): Promise<"copy" | "replace" | null> {
+  return new Promise((resolve) => {
+    saveChoice.returnValue = "cancel";
+    saveChoice.addEventListener("close", () => {
+      const choice = saveChoice.returnValue;
+      resolve(choice === "copy" || choice === "replace" ? choice : null);
+    }, { once: true });
+    saveChoice.showModal();
+  });
+}
+
+for (const selector of ["#save", "#export"]) {
   element<HTMLButtonElement>(selector).addEventListener("click", () => {
-    void run(`${label === "Project" ? "Saving project" : "Exporting file"}…`, async () => {
-      const args = command === "export_project"
-        ? { preferences: preferences(), format: exportFormat.value }
-        : { preferences: preferences() };
-      const path = await invoke<string | null>(command, args);
-      message(path ? `${label} saved to ${path}` : `${label} canceled.`);
+    if (exportButton.disabled) return;
+    void run("Saving file…", async () => {
+      const saveIntent = selector === "#save" && hasCombinedFile ? await chooseSaveIntent() : undefined;
+      if (saveIntent === null) {
+        message("Save canceled.");
+        return;
+      }
+      const path = await invoke<string | null>("export_project", {
+        preferences: preferences(), format: exportFormat.value, saveIntent,
+      });
+      if (path) {
+        hasCombinedFile = true;
+        const extension = path.split(".").pop()?.toLowerCase();
+        if (extension === "jpg" || extension === "jpeg") exportFormat.value = "jpeg";
+        else if (extension === "pdf") exportFormat.value = "pdf";
+        else if (extension === "html" || extension === "htm") exportFormat.value = "html";
+      }
+      message(path ? `File saved to ${path}` : "Save canceled.");
     });
   });
 }

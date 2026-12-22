@@ -17,23 +17,23 @@ const steps: Step[] = [
   },
   {
     title: "Choose a JPEG",
-    text: "Choose JPEG to add the image. Its preview and size appear here. Choose Replace JPEG later to change only the image.",
+    text: "Choose JPEG to add an image, or open a standalone JPG with Open file. Replace JPEG changes only the image. Its preview and size appear here.",
     target: "#choose-jpeg",
   },
   {
     title: "Choose a PDF",
-    text: "Select a static PDF, such as a résumé. Replace PDF swaps the document without changing the image or web page.",
+    text: "Select a static PDF, such as a résumé. Replace PDF swaps the document without changing the image or web page. Open file can also load a standalone PDF.",
     target: "#choose-pdf",
   },
   {
     title: "Choose an HTML page",
-    text: "Choose HTML to add a self-contained, offline page. Use Replace HTML to select a different page. Export requires all three sources.",
+    text: "Choose HTML to add a self-contained, offline page. Replace HTML changes only the page. Open file can also load a standalone HTML file.",
     target: "#choose-html",
   },
   {
-    title: "Save and open projects",
-    text: "Save project stores editable sources and preferences in a .polyme file. Open project restores them. Save before closing or opening another project because there is no autosave.",
-    target: ".project-actions",
+    title: "Save and open files",
+    text: "Open file loads all three parts of a combined file. Opening a standalone file changes only its matching part. Save file writes a combined file when all three parts are ready. For an opened file, choose Create a copy or Replace original. There is no autosave.",
+    target: ".workspace-actions",
   },
   {
     title: "Set export quality",
@@ -42,7 +42,7 @@ const steps: Step[] = [
   },
   {
     title: "Viewer preferences",
-    text: "Expand Viewer preferences to choose PDF and HTML viewers independently. These choices are saved with the project. Test compatibility in your chosen viewers.",
+    text: "Expand Viewer preferences to choose PDF and HTML viewers independently for this session. Test compatibility in your chosen viewers.",
     target: ".viewers summary",
   },
   {
@@ -52,7 +52,7 @@ const steps: Step[] = [
   },
   {
     title: "Export one file",
-    text: "Choose JPEG, PDF or HTML under Export format, then select Export file. Save As lets you edit the name. The export retains all three views regardless of its extension.",
+    text: "Choose JPEG, PDF or HTML under Export format, then select Export file or Save file. Save As lets you edit the name. To replace a tracked original, confirm its path. The file retains all three views regardless of its extension.",
     target: "#export",
   },
 ];

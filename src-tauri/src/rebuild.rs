@@ -20,7 +20,7 @@ impl Format {
         {
             Some("jpg" | "jpeg") => Ok(Self::Jpeg),
             Some("pdf") => Ok(Self::Pdf),
-            Some("html") => Ok(Self::Html),
+            Some("html" | "htm") => Ok(Self::Html),
             _ => Err("Choose a PolyMe export with a JPG, PDF or HTML extension.".into()),
         }
     }
@@ -196,7 +196,7 @@ pub async fn pick_rebuild_source(app: AppHandle) -> Result<Option<SourceInfo>, S
         let Some(file) = app
             .dialog()
             .file()
-            .add_filter("PolyMe export", &["jpg", "jpeg", "pdf", "html"])
+            .add_filter("PolyMe export", &["jpg", "jpeg", "pdf", "html", "htm"])
             .blocking_pick_file()
         else {
             return Ok(None);

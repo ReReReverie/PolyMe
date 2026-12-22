@@ -2,6 +2,14 @@
 
 ## Goal and scope
 
+### M14 — Open and save combined files directly
+
+Replace the .polyme project workflow with direct access to HTML, PDF and JPEG. The user wants to open a previously exported file and replace only one part, such as HTML, without re-uploading the others.
+
+- Both Open file and Save file show supported extensions together. Recognize combined exports by content and safely recover the embedded JPEG, PDF and HTML. Selecting a standalone source changes only that slot. Do not silently accept malformed combined files as ordinary inputs. Cancellation and validation failures preserve the editor.
+- Opening a combined file selects its extension and starts in Preserve quality. Use the existing estimate and export path for Save file and Export file. Require three valid parts. After opening a combined file, Save file offers Create a copy or Replace original. A copy requires a new destination. Replacement uses the opened path, checks that the file still matches and writes atomically after confirmation. No project or sidecar file is required. Preserve Change format.
+- Update the File menu, toolbar, tutorial and README. Verify round trips, selective replacement, malformed inputs, multi-page documents, cancellation, extension handling, estimate correctness and Windows build. Use synthetic fixtures, no UI or viewer launches, no push.
+
 ### M13 — Tutorial
 
 Add a compact top menu bar with a directly visible Tutorial option. Start a guided walkthrough on click. Highlight the associated controls and cover Change format, copying and replacing, source files, saving and opening projects, quality settings, viewer preferences, size estimation and export. Keep all tutorial content local.

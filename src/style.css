@@ -88,7 +88,7 @@ h1 { font-size: 21px; letter-spacing: -.035em; line-height: 1.15; }
 h2 { font-size: 19px; font-weight: 650; letter-spacing: -.025em; }
 h3 { font-size: 15px; font-weight: 650; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.toolbar, .brand, .project-actions, .section-heading {
+.toolbar, .brand, .workspace-actions, .section-heading {
   display: flex;
   align-items: center;
 }
@@ -103,7 +103,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .brand p, .muted, .file-size, .hint, .privacy, .status-bar { color: var(--muted); }
 .brand p, .file-size, .hint, .privacy, .muted { font-size: 12px; }
 .mark { width: 37px; height: 37px; flex: none; }
-.project-actions { gap: 8px; flex-wrap: wrap; }
+.workspace-actions { gap: 8px; flex-wrap: wrap; }
 #editor { flex: 1; display: flex; flex-direction: column; }
 .workspace {
   display: grid;

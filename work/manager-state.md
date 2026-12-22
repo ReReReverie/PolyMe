@@ -2,6 +2,10 @@
 
 Active manager `01a29516-5e19-7c71-b141-934162ba56ff` on user-approved Astra High. The user requires short local commits for major changes, with pushes only on explicit request. No worktrees or UI/viewer launches.
 
+M14 on codex/direct-file-editing adds direct HTML/PDF/JPG open and save, selective replacement, and explicit Create a copy and Replace original choices. Sparse PDF support, historical sample checks, frontend mocks, 28 Rust tests and the Windows release passed. Manager synthetic verification confirmed matching JPEG pixels, matching text and rendered pixels on both PDF pages, and exact replacement HTML. Release and output hashes match work/handoffs/M14B.md. M14B owns the local checkpoint. No remote changes authorized.
+
+The user requested a manager transfer after M14. See work/handoffs/manager-transfer-M14.md. No application work remains. The user will verify the Windows interface and viewers manually.
+
 M13 on codex/tutorial adds the menu and guided Tutorial. Frontend build, Windows release and navigation mocks passed. Manager checked markup, CSS, 72 simulated placements, all ten step targets in the compiled frontend, isolation from file commands and matching executable hashes against work/handoffs/M13.md. Local checkpoint only. Manual visual and native accessibility checks remain with the user.
 
 M12 on codex/change-format supersedes Export as with Change format. Manager reviewed the README walkthrough, verified the toolbar, dialog, three choices and separate Export file action in the compiled frontend, and matched the release hashes to work/handoffs/M12.md. Four focused tests passed. Local checkpoint only. No pending assignments or push authorization.

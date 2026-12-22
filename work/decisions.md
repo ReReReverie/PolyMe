@@ -1,5 +1,9 @@
 # Decisions
 
+- M14 supersedes the separate .polyme project workflow. A combined file is the editable document. Restore the actual embedded versions of all three parts, with no second copy of the original uploads. Opening a standalone file changes only its matching slot. Save and Export require all three parts. Existing files on disk are untouched until the user chooses to save.
+
+- When a combined file is open, Save file offers Create a copy and Replace original. Copy is the default and requires a new destination. Replacement preserves the opened path and extension, checks for outside changes and writes atomically after confirmation.
+
 - M9 adds a Rebuilder for existing combined files. Default to copying. An explicit replacement renames the original in its current directory, preserving every byte. Never overwrite a different file. Both actions are independent of editing the three source assets.
 
 - Rebuild checks the structure of current PolyMe exports, with a 256 MiB input limit to bound memory use. Store the selected path and a SHA-256 fingerprint in the backend and check for source changes after native confirmation. This is a format switch, with no recovery of already damaged bytes.
