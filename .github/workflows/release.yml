@@ -1,0 +1,178 @@
+name: Windows build and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --component rustfmt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.97.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate release version
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_TAG) {
+            if ($env:RELEASE_TAG -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z') {
+              throw 'Release tag must be stable vMAJOR.MINOR.PATCH.'
+            }
+          }
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          $lock = Get-Content package-lock.json -Raw | ConvertFrom-Json -AsHashtable
+          $tauri = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $version = $tauri.version
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'Tauri version is missing.' }
+          if ($env:RELEASE_TAG -and $env:RELEASE_TAG.Substring(1) -cne $version) {
+            throw "Tauri version '$version' does not match tag '$env:RELEASE_TAG'."
+          }
+          $metadata = cargo metadata --manifest-path src-tauri/Cargo.toml --no-deps --locked --format-version 1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cargo = ($metadata | ConvertFrom-Json).packages | Where-Object name -CEQ 'polyme'
+          if (@($cargo).Count -ne 1) { throw 'Expected one polyme Cargo package.' }
+          $versions = @{
+            'package.json' = $package.version
+            'package-lock.json' = $lock.version
+            'package-lock.json root package' = $lock['packages']['']['version']
+            'tauri.conf.json' = $tauri.version
+            'Cargo.toml' = $cargo.version
+          }
+          foreach ($file in $versions.Keys) {
+            if ($versions[$file] -cne $version) {
+              throw "$file version '$($versions[$file])' does not match Tauri version '$version'."
+            }
+          }
+      - name: Install and check frontend
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --test src/onboarding.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check Rust
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path src-tauri/Cargo.toml --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build portable executable
+        run: npm run tauri -- build --no-bundle -- --locked
+      - name: Stage portable artifact
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = 'src-tauri/target/release/polyme.exe'
+          if (!(Test-Path $source -PathType Leaf) -or (Get-Item $source).Length -le 0) {
+            throw 'Portable executable is missing or empty.'
+          }
+          $directory = Join-Path $env:RUNNER_TEMP 'polyme-release'
+          New-Item -ItemType Directory -Path $directory -ErrorAction Stop | Out-Null
+          $exe = Join-Path $directory 'PolyMe.exe'
+          Copy-Item $source $exe
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Join-Path $directory 'SHA256SUMS.txt'), "$hash  PolyMe.exe`n")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: polyme-windows-x64
+          path: |
+            ${{ runner.temp }}/polyme-release/PolyMe.exe
+            ${{ runner.temp }}/polyme-release/SHA256SUMS.txt
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: polyme-windows-x64
+          path: ${{ runner.temp }}/polyme-release
+      - name: Verify assets and publish draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-GitHubCli {
+            & gh @args
+            if ($LASTEXITCODE -ne 0) { throw "gh failed with exit code $LASTEXITCODE." }
+          }
+          if ($env:RELEASE_TAG -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z') {
+            throw 'Invalid stable release tag.'
+          }
+          $directory = Join-Path $env:RUNNER_TEMP 'polyme-release'
+          $exe = Join-Path $directory 'PolyMe.exe'
+          $sum = Join-Path $directory 'SHA256SUMS.txt'
+          if (!(Test-Path $exe -PathType Leaf) -or (Get-Item $exe).Length -le 0 -or !(Test-Path $sum -PathType Leaf)) {
+            throw 'Release assets are missing or empty.'
+          }
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content $sum -Raw) -cne "$hash  PolyMe.exe`n") { throw 'Executable checksum mismatch.' }
+
+          # Listing releases fails on API or permission errors and includes drafts for this token.
+          $pages = Invoke-GitHubCli api --paginate --slurp "repos/$env:GH_REPO/releases" | ConvertFrom-Json -NoEnumerate
+          $matches = @(foreach ($page in $pages) { foreach ($release in $page) {
+            if ($release.tag_name -ceq $env:RELEASE_TAG) { $release }
+          } })
+          if ($matches.Count -gt 1) { throw 'Multiple releases match this tag; resolve manually.' }
+          if ($matches.Count -eq 1 -and !$matches[0].draft) {
+            foreach ($asset in @('PolyMe.exe', 'SHA256SUMS.txt')) {
+              $uploaded = @($matches[0].assets | Where-Object { $_.name -ceq $asset -and $_.state -eq 'uploaded' -and $_.size -gt 0 })
+              if ($uploaded.Count -ne 1) { throw "Published release lacks a valid $asset. Resolve manually." }
+            }
+            Write-Host 'Release is already published with both assets. Leaving it unchanged.'
+            exit 0
+          }
+          if ($matches.Count -eq 0) {
+            Invoke-GitHubCli release create $env:RELEASE_TAG --draft --verify-tag --title $env:RELEASE_TAG --notes 'Windows portable build.'
+            $existingNames = @()
+          } else {
+            $existingNames = @($matches[0].assets | ForEach-Object name)
+          }
+          foreach ($asset in @('PolyMe.exe', 'SHA256SUMS.txt')) {
+            if ($asset -notin $existingNames) {
+              Invoke-GitHubCli release upload $env:RELEASE_TAG (Join-Path $directory $asset)
+            }
+          }
+          $verification = Join-Path $env:RUNNER_TEMP 'polyme-release-verify'
+          New-Item -ItemType Directory -Path $verification | Out-Null
+          foreach ($asset in @('PolyMe.exe', 'SHA256SUMS.txt')) {
+            Invoke-GitHubCli release download $env:RELEASE_TAG --pattern $asset --dir $verification
+            $localHash = (Get-FileHash (Join-Path $directory $asset) -Algorithm SHA256).Hash
+            $remoteHash = (Get-FileHash (Join-Path $verification $asset) -Algorithm SHA256).Hash
+            if ($localHash -ne $remoteHash) { throw "Draft asset $asset differs from this build; resolve the draft manually." }
+          }
+          Invoke-GitHubCli release edit $env:RELEASE_TAG --draft=false

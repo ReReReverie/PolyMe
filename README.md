@@ -82,3 +82,18 @@ npm run tauri -- build --no-bundle
 ```
 
 Historical M1 evidence remains in `outputs/feasibility` and `work/handoffs/M1.md`.
+
+## Windows releases
+
+GitHub Actions verifies pull requests and pushes to `main` on Windows x64. Pushing a stable `vMAJOR.MINOR.PATCH` tag also builds the tagged source and publishes a portable GitHub Release. The executable requires Microsoft Edge WebView2 Runtime on the target machine.
+
+Before releasing, align the version in `package.json`, the root entries of `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`. Update the lockfiles with the corresponding package tools. CI checks version consistency on pull requests and `main`. Merge the changes and verify the successful `main` workflow before creating and pushing the matching tag. For example, after updating to 0.1.0 and checking out the verified `main` commit
+
+```powershell
+git tag -a v0.1.0 -m "PolyMe 0.1.0"
+git push origin v0.1.0
+```
+
+The workflow creates a release with `PolyMe.exe` and `SHA256SUMS.txt`. Verify the downloaded executable with `Get-FileHash .\PolyMe.exe -Algorithm SHA256` against the checksum file.
+
+If publishing fails, rerun the failed publish job to reuse the existing artifact. A matching draft can be resumed after its existing assets are verified. Published releases are left unchanged. If a draft contains different assets, inspect it in GitHub and remove the incomplete draft manually before rerunning. If the artifact has expired, rerun the full workflow; a rebuilt executable may differ from the previous build. For an incomplete published release, investigate and repair it manually before retrying.
